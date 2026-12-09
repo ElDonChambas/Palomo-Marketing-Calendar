@@ -1,0 +1,252 @@
+<div
+  class="fixed inset-0 z-40 overflow-y-auto bg-[#F8FAFC] text-[#1E293B] animate-day-detail-zoom palomo-scroll"
+  role="region"
+  aria-label="Day Detail View"
+>
+  <!-- Top Sticky Bar -->
+  <header class="sticky top-0 z-30 border-b border-slate-200 bg-[#2A3B45] text-white shadow-sm">
+    <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
+      <div class="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          class="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/20"
+          (click)="goBack()"
+        >
+          <span aria-hidden="true">←</span>
+          <span>Back to Calendar</span>
+        </button>
+
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-wide text-white">
+            {{ headingText() }}
+          </h1>
+          <div class="mt-0.5 flex flex-wrap items-center gap-2 text-xs">
+            <span
+              class="inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold bg-white/95"
+              [class]="seasonBadgeClass()"
+            >
+              {{ resolvedSeason() }}
+            </span>
+
+            @if (dayRecord()?.title; as dayTitle) {
+              <span class="font-medium text-slate-200">{{ dayTitle }}</span>
+            }
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        @if (readOnlyReason(); as reason) {
+          <span
+            class="inline-flex items-center gap-1.5 rounded-full border border-amber-300/60 bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900"
+            data-testid="day-readonly-badge"
+          >
+            {{ reason }}
+          </span>
+        }
+
+        <span
+          class="inline-flex items-center rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs text-slate-200"
+          data-testid="last-modified-badge"
+        >
+          {{ lastModifiedText() }}
+        </span>
+
+        <button
+          type="button"
+          class="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-white/15 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/25"
+          (click)="openHistory()"
+        >
+          <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path
+              fill-rule="evenodd"
+              d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z"
+              clip-rule="evenodd"
+            />
+          </svg>
+          <span>Change History</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 pb-16">
+    <!-- Live Realtime Presence Banner -->
+    @if (activeEditors().length > 0) {
+      <div
+        class="flex flex-wrap items-center gap-3 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-xs text-sky-950 shadow-xs"
+        data-testid="presence-banner"
+      >
+        <span class="inline-flex items-center gap-1.5 font-semibold">
+          <span class="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          Active collaborators on this day:
+        </span>
+
+        <div class="flex flex-wrap items-center gap-2">
+          @for (editor of activeEditors(); track editor.email) {
+            <span class="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-white px-2.5 py-1 shadow-2xs">
+              <span
+                class="inline-flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold text-white"
+                [style.backgroundColor]="editor.color"
+              >
+                {{ editor.initials }}
+              </span>
+              <span class="font-medium text-slate-800">{{ editor.name }}</span>
+              <span class="text-slate-500">· {{ sectionLabel(editor.activeSection) }}</span>
+            </span>
+          }
+        </div>
+      </div>
+    }
+
+    @if (isLoadingDetail()) {
+      <div class="rounded-xl border border-slate-200 bg-white px-5 py-3 text-xs text-slate-500 shadow-xs">
+        Syncing latest day data from Supabase...
+      </div>
+    }
+
+    @if (dateStr(); as activeDate) {
+      <!-- 1. Public Day Overview -->
+      <app-overview-section
+        [dateStr]="activeDate"
+        [day]="dayRecord()"
+        [canEdit]="canEdit()"
+        [lockedBy]="sectionLocks().header"
+        (editingFocus)="onSectionEditingFocus('header', $event)"
+        (saved)="onSectionSaved()"
+      />
+
+      <!-- 2. Meta Posts -->
+      <app-meta-posts-section
+        [dateStr]="activeDate"
+        [posts]="metaPosts()"
+        [canEdit]="canEdit()"
+        [lockedBy]="sectionLocks().meta_posts"
+        (editingFocus)="onSectionEditingFocus('meta_posts', $event)"
+        (saved)="onSectionSaved()"
+      />
+
+      <!-- 3. Paid Ads -->
+      <app-paid-ads-section
+        [dateStr]="activeDate"
+        [campaigns]="adCampaigns()"
+        [canEdit]="canEdit()"
+        [lockedBy]="sectionLocks().paid_ads"
+        (editingFocus)="onSectionEditingFocus('paid_ads', $event)"
+        (saved)="onSectionSaved()"
+      />
+
+      <!-- 4. Newsletter -->
+      <app-newsletter-section
+        [dateStr]="activeDate"
+        [newsletter]="newsletter()"
+        [canEdit]="canEdit()"
+        [lockedBy]="sectionLocks().newsletter"
+        (editingFocus)="onSectionEditingFocus('newsletter', $event)"
+        (saved)="onSectionSaved()"
+      />
+
+      <!-- 5. Notes & Action Log -->
+      <app-notes-section
+        [dateStr]="activeDate"
+        [notes]="notes()"
+        [canEdit]="canEdit()"
+        [lockedBy]="sectionLocks().notes"
+        (editingFocus)="onSectionEditingFocus('notes', $event)"
+        (saved)="onSectionSaved()"
+      />
+    }
+  </main>
+
+  <app-history-drawer
+    [isOpen]="historyOpen()"
+    [dateStr]="dateStr()"
+    [entries]="auditLogs()"
+    [isLoading]="isLoadingHistory()"
+    (closed)="closeHistory()"
+  />
+
+  <!-- Unsaved Changes Confirmation Dialog -->
+  @if (unsavedDialogOpen()) {
+    <div
+      class="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/60 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="unsaved-changes-title"
+      data-testid="unsaved-changes-dialog"
+      (click)="onStay()"
+    >
+      <div
+        class="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-2xl"
+        (click)="$event.stopPropagation()"
+      >
+        <div class="flex items-start gap-3">
+          <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-700">
+            <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <path
+                fill-rule="evenodd"
+                d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
+                clip-rule="evenodd"
+              />
+            </svg>
+          </div>
+          <div class="flex-1">
+            <h2 id="unsaved-changes-title" class="text-base font-bold text-slate-900">
+              Unsaved Changes
+            </h2>
+            <p class="mt-1 text-sm text-slate-600">
+              You have unsaved changes in the following section(s):
+            </p>
+            @if (dirtySectionLabels().length > 0) {
+              <ul class="mt-2 list-disc space-y-0.5 pl-5 text-xs font-medium text-slate-800">
+                @for (label of dirtySectionLabels(); track label) {
+                  <li>{{ label }}</li>
+                }
+              </ul>
+            }
+          </div>
+        </div>
+
+        @if (unsavedDialogError(); as dialogErr) {
+          <div
+            class="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700"
+            data-testid="unsaved-dialog-error"
+          >
+            {{ dialogErr }}
+          </div>
+        }
+
+        <div class="mt-6 flex flex-wrap items-center justify-end gap-2.5">
+          <button
+            type="button"
+            class="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            [disabled]="isSavingBeforeLeave()"
+            (click)="onStay()"
+          >
+            Stay
+          </button>
+          <button
+            type="button"
+            class="rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-800 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-50"
+            [disabled]="isSavingBeforeLeave()"
+            (click)="onLeaveWithoutSaving()"
+          >
+            Leave without Saving
+          </button>
+          <button
+            type="button"
+            class="rounded-lg bg-[#2A3B45] px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#22313A] disabled:cursor-not-allowed disabled:opacity-50"
+            [disabled]="isSavingBeforeLeave()"
+            (click)="onSaveAndLeave()"
+          >
+            @if (isSavingBeforeLeave()) {
+              <span>Saving...</span>
+            } @else {
+              <span>Save &amp; Leave</span>
+            }
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+</div>

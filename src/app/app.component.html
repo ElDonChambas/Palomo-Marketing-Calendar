@@ -1,0 +1,34 @@
+<div class="min-h-screen bg-[#F8FAFC] text-[#1E293B] flex flex-col">
+  <app-header (openLogin)="openLoginModal()" />
+
+  <app-filter-bar />
+
+  <main class="flex-1 pb-16">
+    <div class="hidden lg:block">
+      <app-calendar-matrix (daySelected)="onDaySelected($event)" />
+    </div>
+
+    <div class="block lg:hidden">
+      <app-mobile-calendar (daySelected)="onDaySelected($event)" />
+    </div>
+
+    <footer class="px-4 py-3 text-center text-[11px] font-normal tracking-wide text-slate-400">
+      Calendar Design by Design Team (Vanessa Jimenez, Keyri Rivera and Rodrigo Alegre), Web-app by Rodrigo Ávila V1.0
+    </footer>
+  </main>
+
+  <app-summary-drawer
+    [forceCollapsed]="isDayDetailOpen()"
+    (daySelected)="onDaySelected($event)"
+  />
+
+  <app-login-modal
+    [isOpen]="loginModalOpen()"
+    (closed)="closeLoginModal()"
+  />
+
+  <router-outlet
+    (activate)="onRouteActivate($event)"
+    (deactivate)="onRouteDeactivate()"
+  />
+</div>

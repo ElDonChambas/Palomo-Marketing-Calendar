@@ -1,0 +1,331 @@
+@if (isOpen()) {
+  <div
+    class="fixed inset-0 z-40 bg-slate-900/20 backdrop-blur-[1px]"
+    (click)="onCancel()"
+    aria-hidden="true"
+  ></div>
+
+  <div
+    class="fixed left-4 right-4 top-20 z-50 mx-auto max-w-[760px] overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl md:left-auto md:right-6 md:top-16 md:w-[740px]"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Date Range Picker"
+    (click)="$event.stopPropagation()"
+  >
+    <div class="flex flex-col md:flex-row">
+      <!-- Left Sidebar: strictly Full Year, Today, This Month, This Week, Quarters (Q1-Q4), Custom Range -->
+      <aside
+        class="flex flex-row flex-wrap gap-1 border-b border-slate-200 bg-slate-50/70 p-3 md:w-48 md:flex-col md:flex-nowrap md:border-b-0 md:border-r"
+        aria-label="Date Range Presets"
+      >
+        <button
+          type="button"
+          class="rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors"
+          [class.bg-slate-200]="draftPreset() === 'full_year'"
+          [class.font-semibold]="draftPreset() === 'full_year'"
+          [class.text-slate-900]="draftPreset() === 'full_year'"
+          [class.text-slate-600]="draftPreset() !== 'full_year'"
+          [class.hover:bg-slate-100]="draftPreset() !== 'full_year'"
+          (click)="selectPreset('full_year')"
+        >
+          Full Year
+        </button>
+
+        <button
+          type="button"
+          class="rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors"
+          [class.bg-slate-200]="draftPreset() === 'today'"
+          [class.font-semibold]="draftPreset() === 'today'"
+          [class.text-slate-900]="draftPreset() === 'today'"
+          [class.text-slate-600]="draftPreset() !== 'today'"
+          [class.hover:bg-slate-100]="draftPreset() !== 'today'"
+          (click)="selectPreset('today')"
+        >
+          Today
+        </button>
+
+        <button
+          type="button"
+          class="rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors"
+          [class.bg-slate-200]="draftPreset() === 'this_month'"
+          [class.font-semibold]="draftPreset() === 'this_month'"
+          [class.text-slate-900]="draftPreset() === 'this_month'"
+          [class.text-slate-600]="draftPreset() !== 'this_month'"
+          [class.hover:bg-slate-100]="draftPreset() !== 'this_month'"
+          (click)="selectPreset('this_month')"
+        >
+          This Month
+        </button>
+
+        <button
+          type="button"
+          class="rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors"
+          [class.bg-slate-200]="draftPreset() === 'this_week'"
+          [class.font-semibold]="draftPreset() === 'this_week'"
+          [class.text-slate-900]="draftPreset() === 'this_week'"
+          [class.text-slate-600]="draftPreset() !== 'this_week'"
+          [class.hover:bg-slate-100]="draftPreset() !== 'this_week'"
+          (click)="selectPreset('this_week')"
+        >
+          This Week
+        </button>
+
+        <div class="w-full border-t border-slate-200/80 pt-1 md:my-1">
+          <button
+            type="button"
+            class="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors"
+            [class.bg-slate-200]="isQuarterPreset()"
+            [class.font-semibold]="isQuarterPreset()"
+            [class.text-slate-900]="isQuarterPreset()"
+            [class.text-slate-600]="!isQuarterPreset()"
+            [class.hover:bg-slate-100]="!isQuarterPreset()"
+            (click)="toggleQuartersMenu()"
+          >
+            <span>Quarters</span>
+            <span class="text-[10px] text-slate-400">{{ quartersExpanded() ? '▾' : '▸' }}</span>
+          </button>
+
+          @if (quartersExpanded()) {
+            <div class="mt-1 grid grid-cols-4 gap-1 px-1 md:grid-cols-2">
+              <button
+                type="button"
+                class="rounded-md px-2 py-1.5 text-center text-xs font-medium transition-colors"
+                [class.bg-zinc-900]="draftPreset() === 'q1'"
+                [class.text-white]="draftPreset() === 'q1'"
+                [class.bg-white]="draftPreset() !== 'q1'"
+                [class.text-slate-700]="draftPreset() !== 'q1'"
+                [class.border]="draftPreset() !== 'q1'"
+                [class.border-slate-200]="draftPreset() !== 'q1'"
+                (click)="selectPreset('q1')"
+              >
+                Q1
+              </button>
+              <button
+                type="button"
+                class="rounded-md px-2 py-1.5 text-center text-xs font-medium transition-colors"
+                [class.bg-zinc-900]="draftPreset() === 'q2'"
+                [class.text-white]="draftPreset() === 'q2'"
+                [class.bg-white]="draftPreset() !== 'q2'"
+                [class.text-slate-700]="draftPreset() !== 'q2'"
+                [class.border]="draftPreset() !== 'q2'"
+                [class.border-slate-200]="draftPreset() !== 'q2'"
+                (click)="selectPreset('q2')"
+              >
+                Q2
+              </button>
+              <button
+                type="button"
+                class="rounded-md px-2 py-1.5 text-center text-xs font-medium transition-colors"
+                [class.bg-zinc-900]="draftPreset() === 'q3'"
+                [class.text-white]="draftPreset() === 'q3'"
+                [class.bg-white]="draftPreset() !== 'q3'"
+                [class.text-slate-700]="draftPreset() !== 'q3'"
+                [class.border]="draftPreset() !== 'q3'"
+                [class.border-slate-200]="draftPreset() !== 'q3'"
+                (click)="selectPreset('q3')"
+              >
+                Q3
+              </button>
+              <button
+                type="button"
+                class="rounded-md px-2 py-1.5 text-center text-xs font-medium transition-colors"
+                [class.bg-zinc-900]="draftPreset() === 'q4'"
+                [class.text-white]="draftPreset() === 'q4'"
+                [class.bg-white]="draftPreset() !== 'q4'"
+                [class.text-slate-700]="draftPreset() !== 'q4'"
+                [class.border]="draftPreset() !== 'q4'"
+                [class.border-slate-200]="draftPreset() !== 'q4'"
+                (click)="selectPreset('q4')"
+              >
+                Q4
+              </button>
+            </div>
+          }
+        </div>
+
+        <button
+          type="button"
+          class="rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors"
+          [class.bg-slate-200]="draftPreset() === 'custom'"
+          [class.font-semibold]="draftPreset() === 'custom'"
+          [class.text-slate-900]="draftPreset() === 'custom'"
+          [class.text-slate-600]="draftPreset() !== 'custom'"
+          [class.hover:bg-slate-100]="draftPreset() !== 'custom'"
+          (click)="selectCustomMode()"
+        >
+          Custom Range
+        </button>
+      </aside>
+
+      <!-- Right Pane: Start/End Inputs + Dual Calendars + Cancel/Apply -->
+      <div class="flex flex-1 flex-col p-4">
+        <!-- Top Start/End Inputs -->
+        <div class="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div class="flex-1">
+            <label class="sr-only" for="drp-start-input">Start Date</label>
+            <input
+              id="drp-start-input"
+              type="text"
+              class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-800 focus:border-zinc-900 focus:outline-none"
+              placeholder="YYYY-MM-DD"
+              [value]="startInputText()"
+              (input)="onStartInputChange($any($event.target).value)"
+            />
+          </div>
+          <span class="hidden text-center text-slate-400 sm:inline">→</span>
+          <div class="flex-1">
+            <label class="sr-only" for="drp-end-input">End Date</label>
+            <input
+              id="drp-end-input"
+              type="text"
+              class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-800 focus:border-zinc-900 focus:outline-none"
+              placeholder="YYYY-MM-DD"
+              [value]="endInputText()"
+              (input)="onEndInputChange($any($event.target).value)"
+            />
+          </div>
+        </div>
+
+        @if (inputError()) {
+          <p class="mb-3 rounded-md bg-rose-50 px-2.5 py-1.5 text-[11px] font-medium text-rose-700">
+            {{ inputError() }}
+          </p>
+        }
+
+        <!-- Dual Side-by-Side Calendars -->
+        <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
+          <!-- Left Month -->
+          <div>
+            <div class="mb-2.5 flex items-center justify-between">
+              <button
+                type="button"
+                class="flex h-7 w-7 items-center justify-center rounded-md text-slate-600 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-30"
+                [disabled]="!canGoPrev()"
+                (click)="navigateMonths(-1)"
+                aria-label="Previous month"
+              >
+                ‹
+              </button>
+              <span class="text-xs font-semibold text-slate-900">{{ leftCalendar().label }}</span>
+              <span class="w-7"></span>
+            </div>
+
+            <div class="mb-1 grid grid-cols-7 text-center">
+              @for (dayLabel of weekdayLabels; track dayLabel) {
+                <div class="py-1 text-[11px] font-medium text-slate-400">{{ dayLabel }}</div>
+              }
+            </div>
+
+            <div class="space-y-0.5">
+              @for (week of leftCalendar().weeks; track $index) {
+                <div class="grid grid-cols-7">
+                  @for (cell of week; track $index) {
+                    @if (cell) {
+                      <button
+                        type="button"
+                        class="relative flex h-8 w-full items-center justify-center text-xs transition-colors"
+                        [class.bg-[#18181B]]="isStartEndpoint(cell.isoDate) || isEndEndpoint(cell.isoDate)"
+                        [class.text-white]="isStartEndpoint(cell.isoDate) || isEndEndpoint(cell.isoDate)"
+                        [class.font-bold]="isStartEndpoint(cell.isoDate) || isEndEndpoint(cell.isoDate)"
+                        [class.rounded-lg]="isStartEndpoint(cell.isoDate) || isEndEndpoint(cell.isoDate)"
+                        [class.bg-[#F1F5F9]]="isStrictlyInsideRange(cell.isoDate)"
+                        [class.text-slate-800]="!isStartEndpoint(cell.isoDate) && !isEndEndpoint(cell.isoDate)"
+                        [class.hover:bg-slate-100]="!isStartEndpoint(cell.isoDate) && !isEndEndpoint(cell.isoDate) && !isStrictlyInsideRange(cell.isoDate)"
+                        (click)="onDayClick(cell.isoDate)"
+                        (mouseenter)="onDayHover(cell.isoDate)"
+                        (mouseleave)="onDayHover(null)"
+                      >
+                        {{ cell.day }}
+                      </button>
+                    } @else {
+                      <span class="h-8"></span>
+                    }
+                  }
+                </div>
+              }
+            </div>
+          </div>
+
+          <!-- Right Month -->
+          <div class="md:border-l md:border-slate-100 md:pl-5">
+            <div class="mb-2.5 flex items-center justify-between">
+              <span class="w-7"></span>
+              <span class="text-xs font-semibold text-slate-900">{{ rightCalendar().label }}</span>
+              <button
+                type="button"
+                class="flex h-7 w-7 items-center justify-center rounded-md text-slate-600 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-30"
+                [disabled]="!canGoNext()"
+                (click)="navigateMonths(1)"
+                aria-label="Next month"
+              >
+                ›
+              </button>
+            </div>
+
+            <div class="mb-1 grid grid-cols-7 text-center">
+              @for (dayLabel of weekdayLabels; track dayLabel) {
+                <div class="py-1 text-[11px] font-medium text-slate-400">{{ dayLabel }}</div>
+              }
+            </div>
+
+            <div class="space-y-0.5">
+              @for (week of rightCalendar().weeks; track $index) {
+                <div class="grid grid-cols-7">
+                  @for (cell of week; track $index) {
+                    @if (cell) {
+                      <button
+                        type="button"
+                        class="relative flex h-8 w-full items-center justify-center text-xs transition-colors"
+                        [class.bg-[#18181B]]="isStartEndpoint(cell.isoDate) || isEndEndpoint(cell.isoDate)"
+                        [class.text-white]="isStartEndpoint(cell.isoDate) || isEndEndpoint(cell.isoDate)"
+                        [class.font-bold]="isStartEndpoint(cell.isoDate) || isEndEndpoint(cell.isoDate)"
+                        [class.rounded-lg]="isStartEndpoint(cell.isoDate) || isEndEndpoint(cell.isoDate)"
+                        [class.bg-[#F1F5F9]]="isStrictlyInsideRange(cell.isoDate)"
+                        [class.text-slate-800]="!isStartEndpoint(cell.isoDate) && !isEndEndpoint(cell.isoDate)"
+                        [class.hover:bg-slate-100]="!isStartEndpoint(cell.isoDate) && !isEndEndpoint(cell.isoDate) && !isStrictlyInsideRange(cell.isoDate)"
+                        (click)="onDayClick(cell.isoDate)"
+                        (mouseenter)="onDayHover(cell.isoDate)"
+                        (mouseleave)="onDayHover(null)"
+                      >
+                        {{ cell.day }}
+                      </button>
+                    } @else {
+                      <span class="h-8"></span>
+                    }
+                  }
+                </div>
+              }
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Action Bar -->
+        <div class="mt-5 flex items-center justify-between border-t border-slate-100 pt-3">
+          <span class="text-[11px] text-slate-500">
+            @if (awaitingRangeEnd()) {
+              Select an end date
+            } @else {
+              {{ previewRange().start }} to {{ previewRange().end }}
+            }
+          </span>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              class="rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
+              (click)="onCancel()"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              class="rounded-lg bg-zinc-900 px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-zinc-800"
+              (click)="onApply()"
+            >
+              Apply
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+}

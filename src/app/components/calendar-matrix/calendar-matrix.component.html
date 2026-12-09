@@ -1,0 +1,268 @@
+<div class="palomo-scroll w-full overflow-x-auto bg-[#2A3B45] px-2 pb-6 pt-1">
+  @if (filterMode() === 'highlight') {
+    <div class="min-w-[1320px] border border-[#1d2a32] bg-[#2A3B45]">
+    @for (row of monthRows(); track row.month) {
+      <!-- Dynamic per-month day-of-week header strip -->
+      <div
+        class="grid grid-cols-[54px_repeat(31,minmax(38px,1fr))] bg-[#22313A] text-center text-[9px] font-semibold tracking-tight text-slate-200"
+      >
+        <div class="border-r border-[#1a262d] bg-[#22313A]"></div>
+        @for (cell of row.cells; track cell.dayNumber) {
+          <div
+            class="border-r border-[#1a262d] px-0.5 py-0.5"
+            [class.text-slate-200]="cell.isValid"
+            [class.text-transparent]="!cell.isValid"
+          >
+            @if (cell.isValid) {
+              <span>{{ cell.dayNumber }} {{ cell.weekdayShort }}</span>
+            } @else {
+              <span>&nbsp;</span>
+            }
+          </div>
+        }
+      </div>
+
+      <!-- Month row: label + 31 day cells -->
+      <div
+        class="grid grid-cols-[54px_repeat(31,minmax(38px,1fr))] border-b border-[#1d2a32]"
+        [attr.data-month]="row.label"
+      >
+        <!-- Month Name Column -->
+        <div
+          class="flex items-center justify-center border-r border-[#1d2a32] bg-[#2A3B45] px-1 text-base font-bold tracking-wider text-white"
+        >
+          {{ row.label }}
+        </div>
+
+        <!-- 31 Day Columns -->
+        @for (cell of row.cells; track cell.dayNumber) {
+          @if (cell.isValid && cell.isoDate) {
+            <button
+              type="button"
+              class="group relative flex min-h-[70px] flex-col justify-between overflow-hidden border-r border-slate-400/60 p-1 text-left transition-all hover:z-10 hover:ring-2 hover:ring-[#2A3B45] focus:z-10 focus:outline-none focus:ring-2 focus:ring-[#2A3B45]"
+              [style.background]="cell.cellBackground"
+              [class.border-l-[3px]]="cell.isTradeShow"
+              [class.border-l-[#2A3B45]]="cell.isTradeShow"
+              [class.opacity-25]="hasActiveFilters() && !cell.isFilteredMatch"
+              [class.ring-1]="hasActiveFilters() && cell.isFilteredMatch"
+              [class.ring-slate-700/40]="hasActiveFilters() && cell.isFilteredMatch"
+              [attr.data-date]="cell.isoDate"
+              [attr.aria-label]="cell.isoDate + (cell.title ? ' - ' + cell.title : '')"
+              (click)="onCellClick(cell)"
+            >
+              <!-- 4px Continuous Top Season Bar -->
+              <span
+                class="absolute inset-x-0 top-0 h-[4px]"
+                [style.backgroundColor]="cell.seasonBarColor"
+              ></span>
+
+              <!-- Event Title & Subtitle -->
+              <div class="mt-1 flex flex-col gap-0.5 pr-0.5">
+                @if (cell.title) {
+                  <span
+                    class="line-clamp-3 text-[8.5px] leading-[1.15] font-semibold break-words"
+                    [class.text-white]="cell.isSeasonStart"
+                    [class.text-slate-900]="!cell.isSeasonStart"
+                  >
+                    {{ cell.title }}
+                  </span>
+                }
+                @if (cell.subtitle) {
+                  <span
+                    class="line-clamp-2 text-[7.5px] leading-[1.1] font-medium"
+                    [class.text-white/90]="cell.isSeasonStart"
+                    [class.text-slate-800]="cell.isTradeShow && !cell.isSeasonStart"
+                    [class.font-bold]="cell.isTradeShow && !cell.isSeasonStart"
+                    [class.text-slate-600]="!cell.isSeasonStart && !cell.isTradeShow"
+                  >
+                    {{ cell.subtitle }}
+                  </span>
+                }
+              </div>
+
+              <!-- Bottom-Right Micro-Indicators -->
+              @if (
+                cell.metaCount > 0 ||
+                cell.adsCount > 0 ||
+                cell.hasNewsletter ||
+                cell.notesCount > 0
+              ) {
+                <div class="mt-1 flex flex-wrap items-center justify-end gap-0.5">
+                  @if (cell.metaCount > 0) {
+                    <span
+                      class="inline-flex items-center rounded bg-slate-900/80 px-1 py-[1px] text-[7px] font-bold leading-none text-white"
+                      title="{{ cell.metaCount }} Meta Post(s)"
+                    >
+                      IG{{ cell.metaCount > 1 ? ' ' + cell.metaCount : '' }}
+                    </span>
+                  }
+                  @if (cell.adsCount > 0) {
+                    <span
+                      class="inline-flex items-center rounded bg-amber-900/85 px-1 py-[1px] text-[7px] font-bold leading-none text-white"
+                      title="{{ cell.adsCount }} Paid Ad(s)"
+                    >
+                      AD{{ cell.adsCount > 1 ? ' ' + cell.adsCount : '' }}
+                    </span>
+                  }
+                  @if (cell.hasNewsletter) {
+                    <span
+                      class="inline-flex items-center rounded bg-emerald-800/85 px-1 py-[1px] text-[7px] font-bold leading-none text-white"
+                      title="Newsletter planned"
+                    >
+                      NL
+                    </span>
+                  }
+                  @if (cell.notesCount > 0) {
+                    <span
+                      class="inline-flex items-center rounded bg-sky-800/85 px-1 py-[1px] text-[7px] font-bold leading-none text-white"
+                      title="{{ cell.notesCount }} Note(s)"
+                    >
+                      N{{ cell.notesCount > 1 ? ' ' + cell.notesCount : '' }}
+                    </span>
+                  }
+                </div>
+              }
+            </button>
+          } @else {
+            <!-- Non-existent day (e.g. Feb 29 in 2026/2027, Feb 30-31, Apr 31) -->
+            <button
+              type="button"
+              disabled
+              aria-disabled="true"
+              tabindex="-1"
+              class="min-h-[70px] cursor-not-allowed border-r border-slate-400/50 bg-[#CBD5E1]"
+            ></button>
+          }
+        }
+      </div>
+    }
+    </div>
+  } @else {
+    <div class="mx-auto max-w-[1600px] px-2 py-3">
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-2 text-white">
+        <h2 class="text-sm font-bold tracking-wide">
+          Matching Days — {{ selectedYear() }}
+        </h2>
+        <span class="rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-semibold text-slate-200">
+          {{ matchingDayCards().length }} {{ matchingDayCards().length === 1 ? 'day' : 'days' }}
+        </span>
+      </div>
+
+      @if (matchingDayCards().length === 0) {
+        <div
+          class="rounded-xl border border-white/15 bg-[#22313A] p-8 text-center text-sm font-medium text-slate-200"
+        >
+          No days match the selected filters.
+        </div>
+      } @else {
+        <div
+          class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
+          data-testid="compact-matching-grid"
+        >
+          @for (card of matchingDayCards(); track card.isoDate) {
+            <button
+              type="button"
+              data-testid="compact-matching-day"
+              [attr.data-date]="card.isoDate"
+              [attr.aria-label]="card.isoDate + (card.title ? ' - ' + card.title : '')"
+              class="group relative flex min-h-[104px] flex-col justify-between overflow-hidden rounded-lg border border-slate-300/70 p-2.5 text-left shadow-xs transition-all hover:z-10 hover:ring-2 hover:ring-white focus:z-10 focus:outline-none focus:ring-2 focus:ring-white"
+              [style.background]="card.cellBackground"
+              [class.border-l-4]="card.isTradeShow"
+              [class.border-l-[#2A3B45]]="card.isTradeShow"
+              (click)="onCompactCardClick(card.isoDate)"
+            >
+              <!-- 4px Top Season Bar -->
+              <span
+                class="absolute inset-x-0 top-0 h-[4px]"
+                [style.backgroundColor]="card.seasonBarColor"
+              ></span>
+
+              <div class="mt-1 flex flex-col gap-1">
+                <div class="flex items-center justify-between gap-1.5">
+                  <span
+                    class="text-[11px] font-extrabold tracking-wide"
+                    [class.text-white]="card.isSeasonStart"
+                    [class.text-slate-900]="!card.isSeasonStart"
+                  >
+                    {{ card.monthLabel }} {{ card.dayNumber }} · {{ card.weekdayShort }}
+                  </span>
+                  <span
+                    class="rounded px-1.5 py-0.5 text-[9px] font-semibold"
+                    [class.bg-black/20]="card.isSeasonStart"
+                    [class.text-white]="card.isSeasonStart"
+                    [class.bg-white/75]="!card.isSeasonStart"
+                    [class.text-slate-700]="!card.isSeasonStart"
+                  >
+                    {{ card.visualCategory !== 'None' ? card.visualCategory : card.season }}
+                  </span>
+                </div>
+
+                @if (card.title) {
+                  <span
+                    class="line-clamp-2 text-xs font-bold leading-snug break-words"
+                    [class.text-white]="card.isSeasonStart"
+                    [class.text-slate-900]="!card.isSeasonStart"
+                  >
+                    {{ card.title }}
+                  </span>
+                }
+                @if (card.subtitle) {
+                  <span
+                    class="line-clamp-2 text-[10px] leading-tight font-medium"
+                    [class.text-white/90]="card.isSeasonStart"
+                    [class.text-slate-800]="card.isTradeShow && !card.isSeasonStart"
+                    [class.text-slate-600]="!card.isSeasonStart && !card.isTradeShow"
+                  >
+                    {{ card.subtitle }}
+                  </span>
+                }
+              </div>
+
+              @if (
+                card.metaCount > 0 ||
+                card.adsCount > 0 ||
+                card.hasNewsletter ||
+                card.notesCount > 0
+              ) {
+                <div class="mt-2 flex flex-wrap items-center justify-end gap-1">
+                  @if (card.metaCount > 0) {
+                    <span
+                      class="inline-flex items-center rounded bg-slate-900/80 px-1.5 py-0.5 text-[8px] font-bold leading-none text-white"
+                      title="{{ card.metaCount }} Meta Post(s)"
+                    >
+                      IG{{ card.metaCount > 1 ? ' ' + card.metaCount : '' }}
+                    </span>
+                  }
+                  @if (card.adsCount > 0) {
+                    <span
+                      class="inline-flex items-center rounded bg-amber-900/85 px-1.5 py-0.5 text-[8px] font-bold leading-none text-white"
+                      title="{{ card.adsCount }} Paid Ad(s)"
+                    >
+                      AD{{ card.adsCount > 1 ? ' ' + card.adsCount : '' }}
+                    </span>
+                  }
+                  @if (card.hasNewsletter) {
+                    <span
+                      class="inline-flex items-center rounded bg-emerald-800/85 px-1.5 py-0.5 text-[8px] font-bold leading-none text-white"
+                      title="Newsletter planned"
+                    >
+                      NL
+                    </span>
+                  }
+                  @if (card.notesCount > 0) {
+                    <span
+                      class="inline-flex items-center rounded bg-sky-800/85 px-1.5 py-0.5 text-[8px] font-bold leading-none text-white"
+                      title="{{ card.notesCount }} Note(s)"
+                    >
+                      N{{ card.notesCount > 1 ? ' ' + card.notesCount : '' }}
+                    </span>
+                  }
+                </div>
+              }
+            </button>
+          }
+        </div>
+      }
+    </div>
+  }
+</div>

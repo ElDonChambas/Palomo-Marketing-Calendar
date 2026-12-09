@@ -1,0 +1,135 @@
+<section
+  class="border-b border-slate-200 bg-white px-4 py-2.5 shadow-2xs"
+  aria-label="Calendar Filters"
+>
+  <div class="mx-auto flex flex-wrap items-center justify-between gap-3">
+    <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
+      <!-- Season Multi-Select Chips -->
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="mr-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+          Season
+        </span>
+        <button
+          type="button"
+          class="rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors"
+          [class.border-[#2A3B45]]="filters().seasons.length === 0"
+          [class.bg-[#2A3B45]]="filters().seasons.length === 0"
+          [class.text-white]="filters().seasons.length === 0"
+          [class.border-slate-200]="filters().seasons.length !== 0"
+          [class.bg-slate-50]="filters().seasons.length !== 0"
+          [class.text-slate-600]="filters().seasons.length !== 0"
+          (click)="selectAllSeasons()"
+        >
+          All
+        </button>
+
+        @for (season of seasonOptions; track season.value) {
+          <button
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors"
+            [class.border-[#2A3B45]]="isSeasonSelected(season.value)"
+            [class.bg-[#2A3B45]]="isSeasonSelected(season.value)"
+            [class.text-white]="isSeasonSelected(season.value)"
+            [class.border-slate-200]="!isSeasonSelected(season.value)"
+            [class.bg-white]="!isSeasonSelected(season.value)"
+            [class.text-slate-700]="!isSeasonSelected(season.value)"
+            [class.hover:bg-slate-50]="!isSeasonSelected(season.value)"
+            (click)="toggleSeason(season.value)"
+          >
+            <span
+              class="inline-block h-2.5 w-2.5 rounded-full border border-black/10"
+              [style.backgroundColor]="season.color"
+            ></span>
+            <span>{{ season.value }}</span>
+          </button>
+        }
+      </div>
+
+      <!-- Category Multi-Select Chips -->
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="mr-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+          Category
+        </span>
+        @for (cat of categoryOptions; track cat.value) {
+          <button
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors"
+            [class.border-[#2A3B45]]="isCategorySelected(cat.value)"
+            [class.bg-[#2A3B45]]="isCategorySelected(cat.value)"
+            [class.text-white]="isCategorySelected(cat.value)"
+            [class.border-slate-200]="!isCategorySelected(cat.value)"
+            [class.bg-white]="!isCategorySelected(cat.value)"
+            [class.text-slate-700]="!isCategorySelected(cat.value)"
+            [class.hover:bg-slate-50]="!isCategorySelected(cat.value)"
+            (click)="toggleCategory(cat.value)"
+          >
+            <span
+              class="inline-block h-2.5 w-3 rounded-[2px] border border-black/15"
+              [style.backgroundColor]="cat.color"
+              [style.borderLeftColor]="cat.borderColor ?? 'rgba(0,0,0,0.15)'"
+              [style.borderLeftWidth]="cat.borderColor ? '3px' : '1px'"
+            ></span>
+            <span>{{ cat.value }}</span>
+          </button>
+        }
+      </div>
+
+      <!-- Key Events / Trade Shows Selector -->
+      <div class="flex items-center gap-1.5">
+        <label
+          for="key-event-filter"
+          class="text-[11px] font-semibold uppercase tracking-wider text-slate-400"
+        >
+          Events
+        </label>
+        <select
+          id="key-event-filter"
+          class="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 focus:border-[#2A3B45] focus:outline-none"
+          [value]="filters().keyEventFilter"
+          (change)="onKeyEventChange($any($event.target).value)"
+        >
+          @for (opt of keyEventOptions; track opt.value) {
+            <option [value]="opt.value">{{ opt.label }}</option>
+          }
+        </select>
+      </div>
+
+      <!-- Filter Display Mode Selector -->
+      <div class="flex items-center gap-1.5">
+        <label
+          for="filter-display-mode"
+          class="text-[11px] font-semibold uppercase tracking-wider text-slate-400"
+        >
+          Display
+        </label>
+        <select
+          id="filter-display-mode"
+          class="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 focus:border-[#2A3B45] focus:outline-none"
+          [value]="filterMode()"
+          (change)="onFilterModeChange($any($event.target).value)"
+        >
+          @for (opt of filterModeOptions; track opt.value) {
+            <option [value]="opt.value">{{ opt.label }}</option>
+          }
+        </select>
+      </div>
+    </div>
+
+    <!-- Active Filtered Day Count + Clear Filters -->
+    <div class="flex items-center gap-3">
+      <span class="rounded-md bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
+        {{ filteredDayCount() }} {{ filteredDayCount() === 1 ? 'day' : 'days' }} shown
+      </span>
+
+      @if (hasActiveFilters()) {
+        <button
+          type="button"
+          class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition-colors hover:bg-slate-100"
+          (click)="clearFilters()"
+        >
+          Clear Filters
+        </button>
+      }
+    </div>
+  </div>
+</section>

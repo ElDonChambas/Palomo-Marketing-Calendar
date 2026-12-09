@@ -1,0 +1,100 @@
+@if (isOpen()) {
+  <div
+    class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="login-modal-title"
+    (click)="closeModal()"
+  >
+    <div
+      class="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="flex items-start justify-between border-b border-slate-100 bg-[#2A3B45] px-6 py-4 text-white">
+        <div>
+          <p class="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-300">
+            PALOMO 1953
+          </p>
+          <h2 id="login-modal-title" class="mt-0.5 text-lg font-semibold">
+            Team Member Sign In
+          </h2>
+        </div>
+        <button
+          type="button"
+          class="rounded-lg p-1.5 text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
+          (click)="closeModal()"
+          aria-label="Close login modal"
+        >
+          ✕
+        </button>
+      </div>
+
+      <form class="space-y-4 p-6" (submit)="onSubmit($event)">
+        <p class="text-xs leading-relaxed text-slate-600">
+          Sign in with your team Supabase account credentials to edit marketing campaigns, upload
+          compressed previews, and post team notes for
+          <span class="font-semibold text-slate-800">December 2026</span> and
+          <span class="font-semibold text-slate-800">2027</span>.
+        </p>
+
+        @if (errorMessage()) {
+          <div
+            class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700"
+            role="alert"
+          >
+            {{ errorMessage() }}
+          </div>
+        }
+
+        <div>
+          <label for="login-email" class="mb-1 block text-xs font-semibold text-slate-700">
+            Email Address
+          </label>
+          <input
+            id="login-email"
+            type="email"
+            autocomplete="email"
+            required
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#2A3B45] focus:outline-none"
+            placeholder="name@palomo1953.com"
+            [value]="email()"
+            (input)="email.set($any($event.target).value)"
+          />
+        </div>
+
+        <div>
+          <label for="login-password" class="mb-1 block text-xs font-semibold text-slate-700">
+            Password
+          </label>
+          <input
+            id="login-password"
+            type="password"
+            autocomplete="current-password"
+            required
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#2A3B45] focus:outline-none"
+            placeholder="Enter your password"
+            [value]="password()"
+            (input)="password.set($any($event.target).value)"
+          />
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button
+            type="button"
+            class="rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+            (click)="closeModal()"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            class="rounded-lg bg-[#2A3B45] px-5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#22313A] disabled:cursor-not-allowed disabled:opacity-60"
+            [disabled]="isSubmitting()"
+          >
+            {{ isSubmitting() ? 'Signing In...' : 'Sign In' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}

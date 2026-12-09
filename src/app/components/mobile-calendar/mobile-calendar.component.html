@@ -1,0 +1,374 @@
+<div class="bg-[#F8FAFC] px-3 pb-6 pt-3">
+  @if (filterMode() === 'highlight') {
+    <!-- Month Selector & View Toggle Bar -->
+  <div class="mb-3 flex flex-col gap-2.5 rounded-xl border border-slate-200 bg-white p-3 shadow-2xs">
+    <div class="flex items-center justify-between gap-2">
+      <div class="flex items-center gap-1.5">
+        <button
+          type="button"
+          class="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-sm font-bold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-35"
+          [disabled]="selectedMonth() <= 1"
+          (click)="stepMonth(-1)"
+          aria-label="Previous month"
+        >
+          ‹
+        </button>
+        <h2 class="min-w-[130px] text-center text-sm font-bold text-[#2A3B45]">
+          {{ selectedMonthLabel() }}
+        </h2>
+        <button
+          type="button"
+          class="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-sm font-bold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-35"
+          [disabled]="selectedMonth() >= 12"
+          (click)="stepMonth(1)"
+          aria-label="Next month"
+        >
+          ›
+        </button>
+      </div>
+
+      <!-- Month Grid vs Agenda List Toggle -->
+      <div
+        class="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5"
+        role="group"
+        aria-label="Mobile Calendar View Mode"
+      >
+        <button
+          type="button"
+          class="rounded-md px-2.5 py-1 text-xs font-semibold transition-colors"
+          [class.bg-[#2A3B45]]="viewMode() === 'month'"
+          [class.text-white]="viewMode() === 'month'"
+          [class.text-slate-600]="viewMode() !== 'month'"
+          (click)="setViewMode('month')"
+        >
+          Month Grid
+        </button>
+        <button
+          type="button"
+          class="rounded-md px-2.5 py-1 text-xs font-semibold transition-colors"
+          [class.bg-[#2A3B45]]="viewMode() === 'agenda'"
+          [class.text-white]="viewMode() === 'agenda'"
+          [class.text-slate-600]="viewMode() !== 'agenda'"
+          (click)="setViewMode('agenda')"
+        >
+          Agenda List
+        </button>
+      </div>
+    </div>
+
+    <!-- Quick Month Strip -->
+    <div class="palomo-scroll flex gap-1 overflow-x-auto pb-0.5">
+      @for (abbr of shortMonthNames; track abbr; let idx = $index) {
+        <button
+          type="button"
+          class="shrink-0 rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors"
+          [class.bg-[#2A3B45]]="selectedMonth() === idx + 1"
+          [class.text-white]="selectedMonth() === idx + 1"
+          [class.bg-slate-100]="selectedMonth() !== idx + 1"
+          [class.text-slate-600]="selectedMonth() !== idx + 1"
+          (click)="selectMonth(idx + 1)"
+        >
+          {{ abbr }}
+        </button>
+      }
+    </div>
+  </div>
+
+  @if (viewMode() === 'month') {
+    <!-- 7-Column Month Grid -->
+    <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
+      <div class="grid grid-cols-7 bg-[#22313A] text-center text-[11px] font-semibold text-slate-100">
+        @for (wd of weekdayHeaders; track wd) {
+          <div class="py-1.5">{{ wd }}</div>
+        }
+      </div>
+
+      <div class="grid grid-cols-7">
+        @for (blank of leadingBlankSlots(); track blank) {
+          <div class="min-h-[76px] border-b border-r border-slate-200 bg-slate-100/70"></div>
+        }
+
+        @for (day of monthDays(); track day.isoDate) {
+          <button
+            type="button"
+            class="relative flex min-h-[76px] flex-col justify-between border-b border-r border-slate-300/80 p-1.5 text-left transition-all active:scale-[0.98]"
+            [style.background]="day.cellBackground"
+            [class.border-l-[3px]]="day.isTradeShow"
+            [class.border-l-[#2A3B45]]="day.isTradeShow"
+            [class.opacity-25]="hasActiveFilters() && !day.isFilteredMatch"
+            [class.ring-1]="hasActiveFilters() && day.isFilteredMatch"
+            [class.ring-inset]="hasActiveFilters() && day.isFilteredMatch"
+            [class.ring-slate-700/40]="hasActiveFilters() && day.isFilteredMatch"
+            (click)="onSelectDay(day.isoDate)"
+          >
+            <!-- 4px Top Season Bar -->
+            <span
+              class="absolute inset-x-0 top-0 h-[4px]"
+              [style.backgroundColor]="day.seasonColor"
+            ></span>
+
+            <div class="mt-1">
+              <span
+                class="block text-[11px] font-bold"
+                [class.text-white]="day.isSeasonStart"
+                [class.text-slate-800]="!day.isSeasonStart"
+              >
+                {{ day.dayNumber }}
+              </span>
+              @if (day.title) {
+                <span
+                  class="mt-0.5 line-clamp-2 block text-[9px] font-semibold leading-tight"
+                  [class.text-white]="day.isSeasonStart"
+                  [class.text-slate-900]="!day.isSeasonStart"
+                >
+                  {{ day.title }}
+                </span>
+              }
+            </div>
+
+            @if (day.metaCount > 0 || day.adsCount > 0 || day.hasNewsletter || day.notesCount > 0) {
+              <div class="mt-1 flex flex-wrap justify-end gap-0.5">
+                @if (day.metaCount > 0) {
+                  <span class="rounded bg-slate-900/80 px-1 text-[8px] font-bold text-white">
+                    IG{{ day.metaCount > 1 ? ' ' + day.metaCount : '' }}
+                  </span>
+                }
+                @if (day.adsCount > 0) {
+                  <span class="rounded bg-amber-900/85 px-1 text-[8px] font-bold text-white">
+                    AD{{ day.adsCount > 1 ? ' ' + day.adsCount : '' }}
+                  </span>
+                }
+                @if (day.hasNewsletter) {
+                  <span class="rounded bg-emerald-800/85 px-1 text-[8px] font-bold text-white">
+                    NL
+                  </span>
+                }
+                @if (day.notesCount > 0) {
+                  <span class="rounded bg-sky-800/85 px-1 text-[8px] font-bold text-white">
+                    N{{ day.notesCount > 1 ? ' ' + day.notesCount : '' }}
+                  </span>
+                }
+              </div>
+            }
+          </button>
+        }
+      </div>
+    </div>
+  } @else {
+    <!-- Agenda List View -->
+    <div class="space-y-2">
+      @if (agendaDays().length === 0) {
+        <div
+          class="rounded-xl border border-slate-200 bg-white p-6 text-center text-xs text-slate-500"
+        >
+          No days in {{ selectedMonthLabel() }} match your active filters.
+        </div>
+      } @else {
+        @for (day of agendaDays(); track day.isoDate) {
+          <button
+            type="button"
+            class="relative flex w-full items-center justify-between gap-3 overflow-hidden rounded-xl border border-slate-200 p-3 text-left shadow-2xs transition-transform active:scale-[0.99]"
+            [style.background]="day.cellBackground"
+            [class.border-l-4]="day.isTradeShow"
+            [class.border-l-[#2A3B45]]="day.isTradeShow"
+            (click)="onSelectDay(day.isoDate)"
+          >
+            <div class="flex items-center gap-3">
+              <div
+                class="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-lg border border-black/10 bg-white/85 text-slate-900"
+              >
+                <span class="text-[9px] font-bold uppercase text-slate-500">
+                  {{ day.weekdayShort }}
+                </span>
+                <span class="text-sm font-extrabold leading-none">{{ day.dayNumber }}</span>
+              </div>
+
+              <div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span
+                    class="inline-flex items-center gap-1 rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-slate-700"
+                  >
+                    <span
+                      class="h-2 w-2 rounded-full"
+                      [style.backgroundColor]="day.seasonColor"
+                    ></span>
+                    {{ day.season }}
+                  </span>
+                  @if (day.visualCategory !== 'None') {
+                    <span
+                      class="rounded-full bg-black/10 px-2 py-0.5 text-[10px] font-semibold"
+                      [class.text-white]="day.isSeasonStart"
+                      [class.text-slate-800]="!day.isSeasonStart"
+                    >
+                      {{ day.visualCategory }}
+                    </span>
+                  }
+                </div>
+
+                @if (day.title) {
+                  <p
+                    class="mt-1 text-xs font-bold"
+                    [class.text-white]="day.isSeasonStart"
+                    [class.text-slate-900]="!day.isSeasonStart"
+                  >
+                    {{ day.title }}
+                  </p>
+                } @else {
+                  <p class="mt-1 text-xs font-medium text-slate-500">
+                    {{ day.weekdayFull }} — No public event
+                  </p>
+                }
+                @if (day.subtitle) {
+                  <p
+                    class="text-[11px]"
+                    [class.text-white/90]="day.isSeasonStart"
+                    [class.text-slate-700]="!day.isSeasonStart"
+                  >
+                    {{ day.subtitle }}
+                  </p>
+                }
+              </div>
+            </div>
+
+            <div class="flex shrink-0 flex-col items-end gap-1">
+              @if (day.metaCount > 0) {
+                <span class="rounded bg-slate-900/80 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                  {{ day.metaCount }} Meta
+                </span>
+              }
+              @if (day.adsCount > 0) {
+                <span class="rounded bg-amber-900/85 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                  {{ day.adsCount }} Ad
+                </span>
+              }
+              @if (day.hasNewsletter) {
+                <span class="rounded bg-emerald-800/85 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                  Newsletter
+                </span>
+              }
+              @if (day.notesCount > 0) {
+                <span class="rounded bg-sky-800/85 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                  {{ day.notesCount }} Note{{ day.notesCount === 1 ? '' : 's' }}
+                </span>
+              }
+            </div>
+          </button>
+        }
+      }
+    </div>
+  }
+  } @else {
+    <!-- Show Only Matching Days (All 12 Months, Gap-Free) -->
+    <div class="mb-3 flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-2xs">
+      <h2 class="text-sm font-bold text-[#2A3B45]">
+        Matching Days — {{ selectedYear() }}
+      </h2>
+      <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+        {{ allMatchingDays().length }} {{ allMatchingDays().length === 1 ? 'day' : 'days' }}
+      </span>
+    </div>
+
+    @if (allMatchingDays().length === 0) {
+      <div
+        class="rounded-xl border border-slate-200 bg-white p-6 text-center text-xs font-medium text-slate-500"
+      >
+        No days match the selected filters.
+      </div>
+    } @else {
+      <div class="grid grid-cols-1 gap-2 sm:grid-cols-2" data-testid="mobile-matching-list">
+        @for (day of allMatchingDays(); track day.isoDate) {
+          <button
+            type="button"
+            data-testid="mobile-matching-day"
+            [attr.data-date]="day.isoDate"
+            class="relative flex w-full items-center justify-between gap-3 overflow-hidden rounded-xl border border-slate-200 p-3 text-left shadow-2xs transition-transform active:scale-[0.99]"
+            [style.background]="day.cellBackground"
+            [class.border-l-4]="day.isTradeShow"
+            [class.border-l-[#2A3B45]]="day.isTradeShow"
+            (click)="onSelectDay(day.isoDate)"
+          >
+            <div class="flex items-center gap-3">
+              <div
+                class="flex h-12 w-14 shrink-0 flex-col items-center justify-center rounded-lg border border-black/10 bg-white/90 text-slate-900"
+              >
+                <span class="text-[9px] font-bold uppercase text-slate-500">
+                  {{ day.monthAbbr }} · {{ day.weekdayShort }}
+                </span>
+                <span class="text-sm font-extrabold leading-tight">{{ day.dayNumber }}</span>
+              </div>
+
+              <div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span
+                    class="inline-flex items-center gap-1 rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-slate-700"
+                  >
+                    <span
+                      class="h-2 w-2 rounded-full"
+                      [style.backgroundColor]="day.seasonColor"
+                    ></span>
+                    {{ day.season }}
+                  </span>
+                  @if (day.visualCategory !== 'None') {
+                    <span
+                      class="rounded-full bg-black/10 px-2 py-0.5 text-[10px] font-semibold"
+                      [class.text-white]="day.isSeasonStart"
+                      [class.text-slate-800]="!day.isSeasonStart"
+                    >
+                      {{ day.visualCategory }}
+                    </span>
+                  }
+                </div>
+
+                @if (day.title) {
+                  <p
+                    class="mt-1 text-xs font-bold"
+                    [class.text-white]="day.isSeasonStart"
+                    [class.text-slate-900]="!day.isSeasonStart"
+                  >
+                    {{ day.title }}
+                  </p>
+                } @else {
+                  <p class="mt-1 text-xs font-medium text-slate-500">
+                    {{ day.monthAbbr }} {{ day.dayNumber }} · {{ day.weekdayShort }} — No public event
+                  </p>
+                }
+                @if (day.subtitle) {
+                  <p
+                    class="text-[11px]"
+                    [class.text-white/90]="day.isSeasonStart"
+                    [class.text-slate-700]="!day.isSeasonStart"
+                  >
+                    {{ day.subtitle }}
+                  </p>
+                }
+              </div>
+            </div>
+
+            <div class="flex shrink-0 flex-col items-end gap-1">
+              @if (day.metaCount > 0) {
+                <span class="rounded bg-slate-900/80 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                  {{ day.metaCount }} Meta
+                </span>
+              }
+              @if (day.adsCount > 0) {
+                <span class="rounded bg-amber-900/85 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                  {{ day.adsCount }} Ad
+                </span>
+              }
+              @if (day.hasNewsletter) {
+                <span class="rounded bg-emerald-800/85 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                  Newsletter
+                </span>
+              }
+              @if (day.notesCount > 0) {
+                <span class="rounded bg-sky-800/85 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                  {{ day.notesCount }} Note{{ day.notesCount === 1 ? '' : 's' }}
+                </span>
+              }
+            </div>
+          </button>
+        }
+      </div>
+    }
+  }
+</div>
