@@ -2,6 +2,8 @@ import {
   CdkDrag,
   CdkDragDrop,
   CdkDragHandle,
+  CdkDragPlaceholder,
+  CdkDragPreview,
   CdkDropList,
   moveItemInArray,
 } from '@angular/cdk/drag-drop';
@@ -19,12 +21,16 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
+  ApprovalFields,
   CompressedImageResult,
+  DEFAULT_META_HASHTAGS,
   MediaItem,
   MediaType,
   MetaPost,
   PresenceEditor,
+  SUGGESTED_META_HASHTAGS,
 } from '../../../models/calendar.models';
+import { AutoResizeTextareaDirective } from '../../../directives/auto-resize-textarea.directive';
 import { CalendarService } from '../../../services/calendar.service';
 import {
   createLocalPreviewUrl,
@@ -32,12 +38,30 @@ import {
   revokeLocalPreviewUrl,
   UploadedMediaResult,
 } from '../../../services/image-compression.service';
+import {
+  DEFAULT_APPROVAL_FIELDS,
+  deriveApprovalStatus,
+  getDerivedStatusBadgeClass,
+  getDerivedStatusLabel,
+  hasNonDefaultApproval,
+  normalizeApprovalFields,
+} from '../../../utils/approval-helpers';
 import { computeSnapshotFingerprint, isValidCloudFolderLocation } from '../../../utils/date-helpers';
+import { ApprovalStatusBarComponent } from './approval-status-bar.component';
 
 @Component({
   selector: 'app-meta-posts-section',
   standalone: true,
-  imports: [FormsModule, CdkDropList, CdkDrag, CdkDragHandle],
+  imports: [
+    FormsModule,
+    CdkDropList,
+    CdkDrag,
+    CdkDragHandle,
+    CdkDragPreview,
+    CdkDragPlaceholder,
+    ApprovalStatusBarComponent,
+    AutoResizeTextareaDirective,
+  ],
   template: `
     <section
       #sectionRoot
@@ -136,9 +160,40 @@ import { computeSnapshotFingerprint, isValidCloudFolderLocation } from '../../..
             @for (post of draftPosts(); track post.id; let postIdx = $index) {
               <div
                 cdkDrag
+                cdkDragLockAxis="y"
                 [cdkDragDisabled]="!effectiveEditable() || isSaving()"
-                class="rounded-xl border border-slate-200 bg-slate-50/60 p-4 transition"
+                class="rounded-xl border border-slate-200 bg-slate-50/60 p-4"
               >
+                <div
+                  *cdkDragPreview
+                  class="flex w-80 items-center justify-between gap-3 rounded-xl border-2 border-[#2A3B45] bg-white px-4 py-3 shadow-xl"
+                >
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                      <span class="text-xs font-bold uppercase tracking-wider text-slate-800">
+                        Post #{{ postIdx + 1 }}
+                      </span>
+                      <span class="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                        {{ post.media_items.length }} media
+                      </span>
+                    </div>
+                    <p class="mt-1 truncate text-xs text-slate-500">
+                      {{ post.caption.trim() || 'Moving Meta post...' }}
+                    </p>
+                  </div>
+                  <span
+                    class="shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold"
+                    [class]="postStatusBadgeClass(post)"
+                  >
+                    {{ postStatusLabel(post) }}
+                  </span>
+                </div>
+
+                <div
+                  *cdkDragPlaceholder
+                  class="min-h-[84px] rounded-xl border-2 border-dashed border-sky-400 bg-sky-50/60"
+                ></div>
+
                 <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200/70">
                   <div class="flex items-center gap-2">
                     <button
@@ -172,6 +227,14 @@ import { computeSnapshotFingerprint, isValidCloudFolderLocation } from '../../..
                 </div>
 
                 <div class="mt-3 space-y-4">
+                  <!-- Approval & Production Status -->
+                  <app-approval-status-bar
+                    [controlId]="'meta-' + post.id"
+                    [value]="post"
+                    [disabled]="!effectiveEditable() || isSaving()"
+                    (valueChange)="updatePostApproval(post.id, $event)"
+                  />
+
                   <!-- Cloud Folder URL -->
                   <div>
                     <label
@@ -330,12 +393,79 @@ import { computeSnapshotFingerprint, isValidCloudFolderLocation } from '../../..
                     <textarea
                       [id]="'meta-caption-' + post.id"
                       rows="3"
-                      class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#2A3B45] focus:outline-none focus:ring-1 focus:ring-[#2A3B45] disabled:bg-slate-100 disabled:text-slate-500"
-                      placeholder="Write the Instagram / Facebook caption, hashtags, and CTA..."
+                      appAutoResize
+                      [autoResizeValue]="post.caption"
+                      [minHeightPx]="84"
+                      class="mt-1 w-full resize-none overflow-hidden rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#2A3B45] focus:outline-none focus:ring-1 focus:ring-[#2A3B45] disabled:bg-slate-100 disabled:text-slate-500"
+                      placeholder="Write the Instagram / Facebook caption and CTA..."
                       [ngModel]="post.caption"
                       (ngModelChange)="updatePostField(post.id, 'caption', $event)"
                       [disabled]="!effectiveEditable() || isSaving()"
                     ></textarea>
+                  </div>
+
+                  <!-- Hashtags & Click-to-Append Suggestions -->
+                  <div>
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <label
+                        [for]="'meta-hashtags-' + post.id"
+                        class="block text-xs font-medium text-slate-700"
+                      >
+                        Hashtags
+                      </label>
+                      @if (effectiveEditable() && (post.hashtags ?? defaultHashtags).trim() !== defaultHashtags) {
+                        <button
+                          type="button"
+                          class="text-[11px] font-medium text-slate-500 hover:text-[#2A3B45] hover:underline disabled:opacity-40"
+                          [disabled]="isSaving()"
+                          (click)="resetPostHashtags(post.id)"
+                        >
+                          Reset default hashtags
+                        </button>
+                      }
+                    </div>
+                    <textarea
+                      [id]="'meta-hashtags-' + post.id"
+                      rows="2"
+                      appAutoResize
+                      [autoResizeValue]="post.hashtags ?? defaultHashtags"
+                      [minHeightPx]="56"
+                      class="mt-1 w-full resize-none overflow-hidden rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-sky-900 placeholder:text-slate-400 focus:border-[#2A3B45] focus:outline-none focus:ring-1 focus:ring-[#2A3B45] disabled:bg-slate-100 disabled:text-slate-500"
+                      placeholder="#palomo1953 #palomofootwear ..."
+                      [ngModel]="post.hashtags ?? defaultHashtags"
+                      (ngModelChange)="updatePostField(post.id, 'hashtags', $event)"
+                      [disabled]="!effectiveEditable() || isSaving()"
+                      data-testid="meta-hashtags-input"
+                    ></textarea>
+
+                    <div class="mt-2 flex flex-wrap items-center gap-1.5" data-testid="hashtag-suggestions">
+                      <span class="text-[11px] font-medium text-slate-500">Suggested:</span>
+                      @for (tag of suggestedHashtags; track tag) {
+                        <button
+                          type="button"
+                          class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                          [class.border-sky-300]="hasHashtag(post, tag)"
+                          [class.bg-sky-50]="hasHashtag(post, tag)"
+                          [class.text-sky-800]="hasHashtag(post, tag)"
+                          [class.border-slate-200]="!hasHashtag(post, tag)"
+                          [class.bg-white]="!hasHashtag(post, tag)"
+                          [class.text-slate-600]="!hasHashtag(post, tag)"
+                          [class.hover:border-[#2A3B45]]="!hasHashtag(post, tag)"
+                          [class.hover:text-[#2A3B45]]="!hasHashtag(post, tag)"
+                          [disabled]="!effectiveEditable() || isSaving()"
+                          [title]="hasHashtag(post, tag) ? 'Already added — click to remove' : 'Click to append to the end of hashtags'"
+                          [attr.data-testid]="'suggested-tag-' + tag.slice(1)"
+                          (click)="toggleSuggestedHashtag(post.id, tag)"
+                        >
+                          @if (hasHashtag(post, tag)) {
+                            <span>✓</span>
+                          } @else {
+                            <span>+</span>
+                          }
+                          <span>{{ tag }}</span>
+                        </button>
+                      }
+                    </div>
                   </div>
                 </div>
               </div>
@@ -382,6 +512,9 @@ export class MetaPostsSectionComponent implements OnDestroy {
 
   readonly editingFocus = output<boolean>();
   readonly saved = output<void>();
+
+  readonly defaultHashtags = DEFAULT_META_HASHTAGS;
+  readonly suggestedHashtags = SUGGESTED_META_HASHTAGS;
 
   readonly draftPosts = signal<MetaPost[]>([]);
   readonly isDirty = signal<boolean>(false);
@@ -477,7 +610,11 @@ export class MetaPostsSectionComponent implements OnDestroy {
     this.markDirty();
   }
 
-  updatePostField(postId: string, field: 'caption' | 'cloud_folder_url', value: string): void {
+  updatePostField(
+    postId: string,
+    field: 'caption' | 'cloud_folder_url' | 'hashtags',
+    value: string,
+  ): void {
     if (!this.effectiveEditable() || this.isSaving()) {
       return;
     }
@@ -492,6 +629,66 @@ export class MetaPostsSectionComponent implements OnDestroy {
       ),
     );
     this.markDirty();
+  }
+
+  hasHashtag(post: MetaPost, tag: string): boolean {
+    const tokens = (post.hashtags ?? DEFAULT_META_HASHTAGS).trim().split(/\s+/).filter(Boolean);
+    const target = tag.toLowerCase();
+    return tokens.some((t) => t.toLowerCase() === target);
+  }
+
+  toggleSuggestedHashtag(postId: string, tag: string): void {
+    if (!this.effectiveEditable() || this.isSaving()) {
+      return;
+    }
+    this.draftPosts.update((list) =>
+      list.map((p) => {
+        if (p.id !== postId) {
+          return p;
+        }
+        const current = (p.hashtags ?? DEFAULT_META_HASHTAGS).trim();
+        const tokens = current ? current.split(/\s+/).filter(Boolean) : [];
+        const target = tag.toLowerCase();
+        const exists = tokens.some((t) => t.toLowerCase() === target);
+        const nextTokens = exists
+          ? tokens.filter((t) => t.toLowerCase() !== target)
+          : [...tokens, tag];
+        return {
+          ...p,
+          hashtags: nextTokens.join(' '),
+        };
+      }),
+    );
+    this.markDirty();
+  }
+
+  resetPostHashtags(postId: string): void {
+    this.updatePostField(postId, 'hashtags', DEFAULT_META_HASHTAGS);
+  }
+
+  updatePostApproval(postId: string, approval: ApprovalFields): void {
+    if (!this.effectiveEditable() || this.isSaving()) {
+      return;
+    }
+    this.draftPosts.update((list) =>
+      list.map((p) =>
+        p.id === postId
+          ? {
+              ...p,
+              ...approval,
+            }
+          : p,
+      ),
+    );
+    this.markDirty();
+  }
+
+  postStatusLabel(post: MetaPost): string {
+    return getDerivedStatusLabel(deriveApprovalStatus(post));
+  }
+
+  postStatusBadgeClass(post: MetaPost): string {
+    return getDerivedStatusBadgeClass(deriveApprovalStatus(post));
   }
 
   onPostDrop(event: CdkDragDrop<MetaPost[]>): void {
@@ -653,7 +850,10 @@ export class MetaPostsSectionComponent implements OnDestroy {
       const hasCaption = post.caption.trim().length > 0;
       const hasUrl = (post.cloud_folder_url?.trim().length ?? 0) > 0;
       const hasMedia = post.media_items.length > 0;
-      return hasCaption || hasUrl || hasMedia;
+      const trimmedHashtags = (post.hashtags ?? DEFAULT_META_HASHTAGS).trim();
+      const hasCustomHashtags =
+        trimmedHashtags.length > 0 && trimmedHashtags !== DEFAULT_META_HASHTAGS;
+      return hasCaption || hasUrl || hasMedia || hasCustomHashtags || hasNonDefaultApproval(post);
     });
 
     for (const post of postsToPersist) {
@@ -770,7 +970,9 @@ export class MetaPostsSectionComponent implements OnDestroy {
         ? incoming.map((post, idx) => ({
             ...post,
             sort_order: idx,
+            hashtags: typeof post.hashtags === 'string' ? post.hashtags : DEFAULT_META_HASHTAGS,
             media_items: post.media_items.map((m) => ({ ...m })),
+            ...normalizeApprovalFields(post),
           }))
         : [this.createEmptyPost(dateStr, 0)],
     );
@@ -788,27 +990,37 @@ export class MetaPostsSectionComponent implements OnDestroy {
       sort_order: sortOrder,
       cloud_folder_url: null,
       caption: '',
+      hashtags: DEFAULT_META_HASHTAGS,
       media_items: [],
+      ...DEFAULT_APPROVAL_FIELDS,
     };
   }
 
   private buildDraftSnapshot(): string {
     return JSON.stringify(
-      this.draftPosts().map((post, idx) => ({
-        id: post.id,
-        day_date: post.day_date,
-        sort_order: idx,
-        cloud_folder_url: post.cloud_folder_url ?? '',
-        caption: post.caption,
-        media_items: post.media_items.map((m) => ({
-          id: m.id,
-          storage_path: m.storage_path,
-          public_url: m.public_url,
-          media_type: m.media_type,
-          file_name: m.file_name,
-          compression_info: m.compression_info ?? null,
-        })),
-      })),
+      this.draftPosts().map((post, idx) => {
+        const approval = normalizeApprovalFields(post);
+        return {
+          id: post.id,
+          day_date: post.day_date,
+          sort_order: idx,
+          cloud_folder_url: post.cloud_folder_url ?? '',
+          caption: post.caption,
+          hashtags: typeof post.hashtags === 'string' ? post.hashtags : DEFAULT_META_HASHTAGS,
+          workflow_stage: approval.workflow_stage,
+          brand_manager_status: approval.brand_manager_status,
+          brand_owner_status: approval.brand_owner_status,
+          revision_notes: approval.revision_notes,
+          media_items: post.media_items.map((m) => ({
+            id: m.id,
+            storage_path: m.storage_path,
+            public_url: m.public_url,
+            media_type: m.media_type,
+            file_name: m.file_name,
+            compression_info: m.compression_info ?? null,
+          })),
+        };
+      }),
     );
   }
 

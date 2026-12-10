@@ -1,6 +1,15 @@
 import { Component, computed, effect, inject, output, signal } from '@angular/core';
-import { GridVisualCategory, MobileViewMode, Season } from '../../models/calendar.models';
+import {
+  DayApprovalIndicator,
+  GridVisualCategory,
+  MobileViewMode,
+  Season,
+} from '../../models/calendar.models';
 import { CalendarService } from '../../services/calendar.service';
+import {
+  deriveDayApprovalIndicator,
+  getDayApprovalIndicatorTitle,
+} from '../../utils/approval-helpers';
 import {
   deriveSeasonFromDate,
   getDayOfWeekFull,
@@ -67,6 +76,8 @@ export interface MobileDayItem {
   adsCount: number;
   hasNewsletter: boolean;
   notesCount: number;
+  approvalIndicator: DayApprovalIndicator;
+  approvalIndicatorTitle: string;
   isFilteredMatch: boolean;
 }
 
@@ -195,6 +206,15 @@ export class MobileCalendarComponent {
     const isTradeShow = visualCategory === 'Trade Show / Event';
     const isWeekendTradeShow = isTradeShow && isWeekendDate(isoDate);
 
+    const dayMeta = metaMap[isoDate] ?? [];
+    const dayAds = adsMap[isoDate] ?? [];
+    const dayNl = nlMap[isoDate];
+    const approvalIndicator = deriveDayApprovalIndicator([
+      ...dayMeta,
+      ...dayAds,
+      ...(dayNl ? [dayNl] : []),
+    ]);
+
     return {
       dayNumber: dayNum,
       monthAbbr: SHORT_MONTH_NAMES[month - 1],
@@ -209,10 +229,12 @@ export class MobileCalendarComponent {
       isSeasonStart: visualCategory === 'Season Start',
       title: dayRecord?.title ?? null,
       subtitle: dayRecord?.subtitle ?? null,
-      metaCount: metaMap[isoDate]?.length ?? 0,
-      adsCount: adsMap[isoDate]?.length ?? 0,
-      hasNewsletter: Boolean(nlMap[isoDate]),
+      metaCount: dayMeta.length,
+      adsCount: dayAds.length,
+      hasNewsletter: Boolean(dayNl),
       notesCount: notesMap[isoDate]?.length ?? 0,
+      approvalIndicator,
+      approvalIndicatorTitle: getDayApprovalIndicatorTitle(approvalIndicator),
       isFilteredMatch: filteredDates.has(isoDate),
     };
   }

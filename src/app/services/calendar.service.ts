@@ -10,6 +10,7 @@ import {
   DatePreset,
   DayCategory,
   DayNote,
+  DEFAULT_META_HASHTAGS,
   DetailSection,
   FilterDisplayMode,
   MediaItem,
@@ -28,6 +29,11 @@ import {
   isWeekendDate,
   toIsoDate,
 } from '../utils/date-helpers';
+import {
+  deriveApprovalStatus,
+  getDerivedStatusLabel,
+  normalizeApprovalFields,
+} from '../utils/approval-helpers';
 import { AUTH_SERVICE } from './auth.service';
 import { ImageCompressionService } from './image-compression.service';
 import { SupabaseService } from './supabase.service';
@@ -315,7 +321,7 @@ export class CalendarService {
       } else {
         const nextNl: Record<string, Newsletter> = {};
         for (const nl of newslettersRes.data as Newsletter[]) {
-          nextNl[nl.day_date] = nl;
+          nextNl[nl.day_date] = this.normalizeNewsletter(nl);
         }
         this.newslettersByDate.set(nextNl);
       }
@@ -433,7 +439,7 @@ export class CalendarService {
         this.newslettersByDate.update((prev) => {
           const next = { ...prev };
           if (nlRes.data) {
-            next[dateStr] = nlRes.data as Newsletter;
+            next[dateStr] = this.normalizeNewsletter(nlRes.data as Newsletter);
           } else {
             delete next[dateStr];
           }
@@ -662,15 +668,23 @@ export class CalendarService {
       };
     }
 
-    const normalizedRows = posts.map((post, index) => ({
-      id: post.id || this.generateUuid(),
-      day_date: dateStr,
-      sort_order: index,
-      cloud_folder_url: post.cloud_folder_url?.trim() ? post.cloud_folder_url.trim() : null,
-      caption: post.caption ?? '',
-      media_items: post.media_items ?? [],
-      updated_by: guard.user.name,
-    }));
+    const normalizedRows = posts.map((post, index) => {
+      const approval = normalizeApprovalFields(post);
+      return {
+        id: post.id || this.generateUuid(),
+        day_date: dateStr,
+        sort_order: index,
+        cloud_folder_url: post.cloud_folder_url?.trim() ? post.cloud_folder_url.trim() : null,
+        caption: post.caption ?? '',
+        hashtags: typeof post.hashtags === 'string' ? post.hashtags : DEFAULT_META_HASHTAGS,
+        media_items: post.media_items ?? [],
+        workflow_stage: approval.workflow_stage,
+        brand_manager_status: approval.brand_manager_status,
+        brand_owner_status: approval.brand_owner_status,
+        revision_notes: approval.revision_notes,
+        updated_by: guard.user.name,
+      };
+    });
 
     const keptIds = normalizedRows.map((row) => row.id);
 
@@ -778,18 +792,25 @@ export class CalendarService {
       };
     }
 
-    const normalizedRows = campaigns.map((campaign, index) => ({
-      id: campaign.id || this.generateUuid(),
-      day_date: dateStr,
-      sort_order: index,
-      campaign_name: campaign.campaign_name.trim(),
-      funnel_stage: campaign.funnel_stage,
-      main_caption: campaign.main_caption ?? '',
-      ad_notes: campaign.ad_notes ?? '',
-      cloud_folder_url: campaign.cloud_folder_url?.trim() ?? null,
-      creatives: campaign.creatives ?? [],
-      updated_by: guard.user.name,
-    }));
+    const normalizedRows = campaigns.map((campaign, index) => {
+      const approval = normalizeApprovalFields(campaign);
+      return {
+        id: campaign.id || this.generateUuid(),
+        day_date: dateStr,
+        sort_order: index,
+        campaign_name: campaign.campaign_name.trim(),
+        funnel_stage: campaign.funnel_stage,
+        main_caption: campaign.main_caption ?? '',
+        ad_notes: campaign.ad_notes ?? '',
+        cloud_folder_url: campaign.cloud_folder_url?.trim() ?? null,
+        creatives: campaign.creatives ?? [],
+        workflow_stage: approval.workflow_stage,
+        brand_manager_status: approval.brand_manager_status,
+        brand_owner_status: approval.brand_owner_status,
+        revision_notes: approval.revision_notes,
+        updated_by: guard.user.name,
+      };
+    });
 
     const keptIds = normalizedRows.map((row) => row.id);
 
@@ -951,6 +972,7 @@ export class CalendarService {
       };
     }
 
+    const approval = normalizeApprovalFields(newsletter);
     const row = {
       day_date: dateStr,
       subject_line: newsletter.subject_line.trim(),
@@ -960,6 +982,10 @@ export class CalendarService {
       preview_storage_path: newsletter.preview_storage_path?.trim() || null,
       preview_compression_info: newsletter.preview_compression_info ?? null,
       cloud_folder_url: newsletter.cloud_folder_url?.trim() || null,
+      workflow_stage: approval.workflow_stage,
+      brand_manager_status: approval.brand_manager_status,
+      brand_owner_status: approval.brand_owner_status,
+      revision_notes: approval.revision_notes,
       updated_by: guard.user.name,
     };
 
@@ -973,12 +999,13 @@ export class CalendarService {
       return { ok: false, error: error?.message ?? 'Failed to save newsletter.' };
     }
 
-    const saved = data as Newsletter;
+    const saved = this.normalizeNewsletter(data as Newsletter);
     this.newslettersByDate.update((prev) => ({ ...prev, [dateStr]: saved }));
 
+    const statusLabel = getDerivedStatusLabel(deriveApprovalStatus(saved));
     const summary = saved.subject_line
-      ? `Updated newsletter ("${saved.subject_line}")`
-      : 'Updated newsletter';
+      ? `Updated newsletter ("${saved.subject_line}" · ${statusLabel})`
+      : `Updated newsletter (${statusLabel})`;
     await this.recordAuditLog(guard.user, dateStr, 'newsletter', summary);
 
     return { ok: true, data: saved };
@@ -1192,8 +1219,10 @@ export class CalendarService {
     return {
       ...row,
       caption: row.caption ?? '',
+      hashtags: typeof row.hashtags === 'string' ? row.hashtags : DEFAULT_META_HASHTAGS,
       cloud_folder_url: row.cloud_folder_url ?? null,
       media_items: Array.isArray(row.media_items) ? (row.media_items as MediaItem[]) : [],
+      ...normalizeApprovalFields(row),
     };
   }
 
@@ -1205,6 +1234,21 @@ export class CalendarService {
       ad_notes: row.ad_notes ?? '',
       cloud_folder_url: row.cloud_folder_url ?? null,
       creatives: Array.isArray(row.creatives) ? (row.creatives as AdCreativeItem[]) : [],
+      ...normalizeApprovalFields(row),
+    };
+  }
+
+  private normalizeNewsletter(row: Newsletter): Newsletter {
+    return {
+      ...row,
+      subject_line: row.subject_line ?? '',
+      preview_text: row.preview_text ?? '',
+      full_copy: row.full_copy ?? '',
+      preview_image_url: row.preview_image_url ?? null,
+      preview_storage_path: row.preview_storage_path ?? null,
+      preview_compression_info: row.preview_compression_info ?? null,
+      cloud_folder_url: row.cloud_folder_url ?? null,
+      ...normalizeApprovalFields(row),
     };
   }
 

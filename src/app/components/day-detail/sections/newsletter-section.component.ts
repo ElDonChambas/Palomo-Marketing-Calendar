@@ -12,19 +12,29 @@ import {
   viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { CompressedImageResult, Newsletter, PresenceEditor } from '../../../models/calendar.models';
+import {
+  ApprovalFields,
+  CompressedImageResult,
+  Newsletter,
+  PresenceEditor,
+} from '../../../models/calendar.models';
 import { CalendarService } from '../../../services/calendar.service';
 import {
   createLocalPreviewUrl,
   ImageCompressionService,
   revokeLocalPreviewUrl,
 } from '../../../services/image-compression.service';
+import {
+  DEFAULT_APPROVAL_FIELDS,
+  normalizeApprovalFields,
+} from '../../../utils/approval-helpers';
 import { isValidCloudFolderLocation } from '../../../utils/date-helpers';
+import { ApprovalStatusBarComponent } from './approval-status-bar.component';
 
 @Component({
   selector: 'app-newsletter-section',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, ApprovalStatusBarComponent],
   template: `
     <section
       #sectionRoot
@@ -104,6 +114,15 @@ import { isValidCloudFolderLocation } from '../../../utils/date-helpers';
           </div>
         </div>
       }
+
+      <div class="px-5 pt-5">
+        <app-approval-status-bar
+          [controlId]="'nl-' + dateStr()"
+          [value]="approvalState()"
+          [disabled]="!effectiveEditable() || isSaving()"
+          (valueChange)="onApprovalChange($event)"
+        />
+      </div>
 
       <div class="grid gap-5 p-5 lg:grid-cols-3">
         <div class="space-y-4 lg:col-span-2">
@@ -351,6 +370,7 @@ export class NewsletterSectionComponent implements OnDestroy {
   readonly previewImageUrl = signal<string | null>(null);
   readonly previewStoragePath = signal<string | null>(null);
   readonly previewCompressionInfo = signal<string | null>(null);
+  readonly approvalState = signal<ApprovalFields>({ ...DEFAULT_APPROVAL_FIELDS });
 
   readonly isDirty = signal<boolean>(false);
   readonly isSaving = signal<boolean>(false);
@@ -438,6 +458,14 @@ export class NewsletterSectionComponent implements OnDestroy {
     this.markDirty();
   }
 
+  onApprovalChange(approval: ApprovalFields): void {
+    if (!this.effectiveEditable() || this.isSaving()) {
+      return;
+    }
+    this.approvalState.set(approval);
+    this.markDirty();
+  }
+
   openLightbox(): void {
     if (this.previewImageUrl()) {
       this.lightboxOpen.set(true);
@@ -460,6 +488,7 @@ export class NewsletterSectionComponent implements OnDestroy {
     this.previewImageUrl.set(null);
     this.previewStoragePath.set(null);
     this.previewCompressionInfo.set(null);
+    this.approvalState.set({ ...DEFAULT_APPROVAL_FIELDS });
     this.markDirty();
   }
 
@@ -508,6 +537,7 @@ export class NewsletterSectionComponent implements OnDestroy {
     this.previewImageUrl.set(null);
     this.previewStoragePath.set(null);
     this.previewCompressionInfo.set(null);
+    this.approvalState.set({ ...DEFAULT_APPROVAL_FIELDS });
     this.markDirty();
   }
 
@@ -559,6 +589,7 @@ export class NewsletterSectionComponent implements OnDestroy {
         resolvedCompressionInfo = uploaded.compression_info;
       }
 
+      const approval = this.approvalState();
       const payload: Newsletter = {
         day_date: this.dateStr(),
         subject_line: this.subjectLine(),
@@ -568,6 +599,10 @@ export class NewsletterSectionComponent implements OnDestroy {
         preview_storage_path: resolvedStoragePath,
         preview_compression_info: resolvedCompressionInfo,
         cloud_folder_url: this.cloudFolderUrl().trim() || null,
+        workflow_stage: approval.workflow_stage,
+        brand_manager_status: approval.brand_manager_status,
+        brand_owner_status: approval.brand_owner_status,
+        revision_notes: approval.revision_notes,
       };
 
       const result = await this.calendarService.saveNewsletter(
@@ -626,6 +661,7 @@ export class NewsletterSectionComponent implements OnDestroy {
     this.previewImageUrl.set(incoming?.preview_image_url ?? null);
     this.previewStoragePath.set(incoming?.preview_storage_path ?? null);
     this.previewCompressionInfo.set(incoming?.preview_compression_info ?? null);
+    this.approvalState.set(normalizeApprovalFields(incoming));
     this.expectedUpdatedAt = incoming?.updated_at ?? null;
     this.hydratedBaseline = this.buildDraftSnapshot();
     this.isDirty.set(false);
@@ -635,6 +671,7 @@ export class NewsletterSectionComponent implements OnDestroy {
   }
 
   private buildDraftSnapshot(): string {
+    const approval = this.approvalState();
     return JSON.stringify({
       subject_line: this.subjectLine(),
       preview_text: this.previewText(),
@@ -643,6 +680,10 @@ export class NewsletterSectionComponent implements OnDestroy {
       preview_image_url: this.previewImageUrl() ?? null,
       preview_storage_path: this.previewStoragePath() ?? null,
       preview_compression_info: this.previewCompressionInfo() ?? null,
+      workflow_stage: approval.workflow_stage,
+      brand_manager_status: approval.brand_manager_status,
+      brand_owner_status: approval.brand_owner_status,
+      revision_notes: approval.revision_notes,
     });
   }
 

@@ -39,6 +39,15 @@
   animation: dayDetailFadeIn 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+/* Angular CDK Drag & Drop smooth animations (applied only during drag/drop settle) */
+.cdk-drag-animating {
+  transition: transform 200ms cubic-bezier(0, 0, 0.2, 1);
+}
+
+.cdk-drop-list-dragging .cdk-drag:not(.cdk-drag-placeholder) {
+  transition: transform 200ms cubic-bezier(0, 0, 0.2, 1);
+}
+
 /* Custom thin editorial scrollbars */
 .palomo-scroll::-webkit-scrollbar {
   height: 8px;

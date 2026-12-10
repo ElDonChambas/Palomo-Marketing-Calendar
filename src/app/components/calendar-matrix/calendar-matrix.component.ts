@@ -1,6 +1,10 @@
 import { Component, computed, inject, output } from '@angular/core';
-import { GridVisualCategory, Season } from '../../models/calendar.models';
+import { DayApprovalIndicator, GridVisualCategory, Season } from '../../models/calendar.models';
 import { CalendarService } from '../../services/calendar.service';
+import {
+  deriveDayApprovalIndicator,
+  getDayApprovalIndicatorTitle,
+} from '../../utils/approval-helpers';
 import {
   deriveSeasonFromDate,
   getDayOfWeekShort,
@@ -51,6 +55,8 @@ export interface MatrixDayCell {
   adsCount: number;
   hasNewsletter: boolean;
   notesCount: number;
+  approvalIndicator: DayApprovalIndicator;
+  approvalIndicatorTitle: string;
   isFilteredMatch: boolean;
 }
 
@@ -77,6 +83,8 @@ export interface CompactMatchingDay {
   adsCount: number;
   hasNewsletter: boolean;
   notesCount: number;
+  approvalIndicator: DayApprovalIndicator;
+  approvalIndicatorTitle: string;
 }
 
 @Component({
@@ -141,6 +149,8 @@ export class CalendarMatrixComponent {
             adsCount: 0,
             hasNewsletter: false,
             notesCount: 0,
+            approvalIndicator: 'none',
+            approvalIndicatorTitle: '',
             isFilteredMatch: false,
           });
           continue;
@@ -153,6 +163,15 @@ export class CalendarMatrixComponent {
         const isTradeShow = visualCategory === 'Trade Show / Event';
         const isWeekendTradeShow = isTradeShow && isWeekendDate(isoDate);
         const isSeasonStart = visualCategory === 'Season Start';
+
+        const dayMeta = metaMap[isoDate] ?? [];
+        const dayAds = adsMap[isoDate] ?? [];
+        const dayNl = nlMap[isoDate];
+        const approvalIndicator = deriveDayApprovalIndicator([
+          ...dayMeta,
+          ...dayAds,
+          ...(dayNl ? [dayNl] : []),
+        ]);
 
         cells.push({
           dayNumber: dayNum,
@@ -169,10 +188,12 @@ export class CalendarMatrixComponent {
           isKeyEvent: dayRecord?.is_key_event ?? false,
           title: dayRecord?.title ?? null,
           subtitle: dayRecord?.subtitle ?? null,
-          metaCount: metaMap[isoDate]?.length ?? 0,
-          adsCount: adsMap[isoDate]?.length ?? 0,
-          hasNewsletter: Boolean(nlMap[isoDate]),
+          metaCount: dayMeta.length,
+          adsCount: dayAds.length,
+          hasNewsletter: Boolean(dayNl),
           notesCount: notesMap[isoDate]?.length ?? 0,
+          approvalIndicator,
+          approvalIndicatorTitle: getDayApprovalIndicatorTitle(approvalIndicator),
           isFilteredMatch: filteredDates.has(isoDate),
         });
       }
@@ -214,6 +235,8 @@ export class CalendarMatrixComponent {
           adsCount: cell.adsCount,
           hasNewsletter: cell.hasNewsletter,
           notesCount: cell.notesCount,
+          approvalIndicator: cell.approvalIndicator,
+          approvalIndicatorTitle: cell.approvalIndicatorTitle,
         });
       }
     }

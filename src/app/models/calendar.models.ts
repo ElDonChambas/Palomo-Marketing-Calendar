@@ -15,6 +15,17 @@ export type GridVisualCategory =
 export type FunnelStage = 'TOF' | 'TOM' | 'MOF' | 'BOF';
 export type DetailSection = 'header' | 'meta_posts' | 'paid_ads' | 'newsletter' | 'notes';
 export type MediaType = 'image' | 'video';
+export type WorkflowStage = 'not_started' | 'in_progress' | 'pending_approval';
+export type ApprovalDecision = 'pending' | 'approved' | 'rejected';
+export type DerivedApprovalStatus =
+  | 'not_started'
+  | 'in_progress'
+  | 'pending_approval'
+  | 'approved_fabricio'
+  | 'approved_rep'
+  | 'fully_approved'
+  | 'needs_revisions';
+export type DayApprovalIndicator = 'none' | 'rejected' | 'pending' | 'approved';
 export type MobileViewMode = 'month' | 'agenda';
 export type FilterDisplayMode = 'highlight' | 'only_matching';
 export type KeyEventFilter = 'all' | 'trade_shows' | 'major_retail';
@@ -60,12 +71,35 @@ export interface MediaItem {
   compression_info?: string;
 }
 
-export interface MetaPost {
+export interface ApprovalFields {
+  workflow_stage: WorkflowStage;
+  brand_manager_status: ApprovalDecision;
+  brand_owner_status: ApprovalDecision;
+  revision_notes: string;
+}
+
+export const DEFAULT_META_HASHTAGS =
+  '#palomo1953 #palomofootwear #TimelessStyle #MensFashion #MadeToLast #ThisIsLegacy';
+
+export const SUGGESTED_META_HASHTAGS: readonly string[] = [
+  '#HandcraftedFootwear',
+  '#Horween',
+  '#Chromexcel',
+  '#bootseason',
+  '#boots',
+  '#goodyearwelt',
+  '#CFStead',
+  '#RepelloSuede',
+  '#Suede',
+];
+
+export interface MetaPost extends Partial<ApprovalFields> {
   id: string;
   day_date: string;
   sort_order: number;
   cloud_folder_url: string | null;
   caption: string;
+  hashtags?: string;
   media_items: MediaItem[];
   updated_by?: string | null;
   updated_at?: string | null;
@@ -82,7 +116,7 @@ export interface AdCreativeItem {
   compression_info?: string;
 }
 
-export interface AdCampaign {
+export interface AdCampaign extends Partial<ApprovalFields> {
   id: string;
   day_date: string;
   sort_order: number;
@@ -96,7 +130,7 @@ export interface AdCampaign {
   updated_at?: string | null;
 }
 
-export interface Newsletter {
+export interface Newsletter extends Partial<ApprovalFields> {
   id?: string;
   day_date: string;
   subject_line: string;

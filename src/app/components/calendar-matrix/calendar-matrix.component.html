@@ -56,6 +56,18 @@
                 [style.backgroundColor]="cell.seasonBarColor"
               ></span>
 
+              <!-- Subtle Approval Status Dot -->
+              @if (cell.approvalIndicator !== 'none') {
+                <span
+                  class="absolute right-1 top-1.5 h-2 w-2 rounded-full ring-1 ring-white shadow-2xs"
+                  [class.bg-rose-600]="cell.approvalIndicator === 'rejected'"
+                  [class.bg-amber-500]="cell.approvalIndicator === 'pending'"
+                  [class.bg-emerald-500]="cell.approvalIndicator === 'approved'"
+                  [title]="cell.approvalIndicatorTitle"
+                  [attr.data-testid]="'approval-dot-' + cell.approvalIndicator"
+                ></span>
+              }
+
               <!-- Event Title & Subtitle -->
               <div class="mt-1 flex flex-col gap-0.5 pr-0.5">
                 @if (cell.title) {
@@ -176,6 +188,18 @@
                 class="absolute inset-x-0 top-0 h-[4px]"
                 [style.backgroundColor]="card.seasonBarColor"
               ></span>
+
+              <!-- Subtle Approval Status Dot -->
+              @if (card.approvalIndicator !== 'none') {
+                <span
+                  class="absolute right-1.5 top-2 h-2.5 w-2.5 rounded-full ring-2 ring-white shadow-2xs"
+                  [class.bg-rose-600]="card.approvalIndicator === 'rejected'"
+                  [class.bg-amber-500]="card.approvalIndicator === 'pending'"
+                  [class.bg-emerald-500]="card.approvalIndicator === 'approved'"
+                  [title]="card.approvalIndicatorTitle"
+                  [attr.data-testid]="'approval-dot-' + card.approvalIndicator"
+                ></span>
+              }
 
               <div class="mt-1 flex flex-col gap-1">
                 <div class="flex items-center justify-between gap-1.5">

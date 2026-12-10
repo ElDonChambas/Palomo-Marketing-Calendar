@@ -33,7 +33,12 @@ CREATE TABLE IF NOT EXISTS public.meta_posts (
   sort_order integer NOT NULL DEFAULT 0,
   cloud_folder_url text,
   caption text NOT NULL DEFAULT '',
+  hashtags text NOT NULL DEFAULT '#palomo1953 #palomofootwear #TimelessStyle #MensFashion #MadeToLast #ThisIsLegacy',
   media_items jsonb NOT NULL DEFAULT '[]'::jsonb,
+  workflow_stage text NOT NULL DEFAULT 'not_started' CHECK (workflow_stage IN ('not_started', 'in_progress', 'pending_approval')),
+  brand_manager_status text NOT NULL DEFAULT 'pending' CHECK (brand_manager_status IN ('pending', 'approved', 'rejected')),
+  brand_owner_status text NOT NULL DEFAULT 'pending' CHECK (brand_owner_status IN ('pending', 'approved', 'rejected')),
+  revision_notes text NOT NULL DEFAULT '',
   updated_by text,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
@@ -48,6 +53,10 @@ CREATE TABLE IF NOT EXISTS public.ad_campaigns (
   ad_notes text NOT NULL DEFAULT '',
   cloud_folder_url text,
   creatives jsonb NOT NULL DEFAULT '[]'::jsonb,
+  workflow_stage text NOT NULL DEFAULT 'not_started' CHECK (workflow_stage IN ('not_started', 'in_progress', 'pending_approval')),
+  brand_manager_status text NOT NULL DEFAULT 'pending' CHECK (brand_manager_status IN ('pending', 'approved', 'rejected')),
+  brand_owner_status text NOT NULL DEFAULT 'pending' CHECK (brand_owner_status IN ('pending', 'approved', 'rejected')),
+  revision_notes text NOT NULL DEFAULT '',
   updated_by text,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
@@ -62,6 +71,10 @@ CREATE TABLE IF NOT EXISTS public.newsletters (
   preview_storage_path text,
   preview_compression_info text,
   cloud_folder_url text,
+  workflow_stage text NOT NULL DEFAULT 'not_started' CHECK (workflow_stage IN ('not_started', 'in_progress', 'pending_approval')),
+  brand_manager_status text NOT NULL DEFAULT 'pending' CHECK (brand_manager_status IN ('pending', 'approved', 'rejected')),
+  brand_owner_status text NOT NULL DEFAULT 'pending' CHECK (brand_owner_status IN ('pending', 'approved', 'rejected')),
+  revision_notes text NOT NULL DEFAULT '',
   updated_by text,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
@@ -87,6 +100,26 @@ CREATE TABLE IF NOT EXISTS public.audit_logs (
   action_summary text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- 3b. Idempotent Approval Workflow & Hashtags Columns (safe for existing databases)
+ALTER TABLE public.meta_posts
+  ADD COLUMN IF NOT EXISTS hashtags text NOT NULL DEFAULT '#palomo1953 #palomofootwear #TimelessStyle #MensFashion #MadeToLast #ThisIsLegacy',
+  ADD COLUMN IF NOT EXISTS workflow_stage text NOT NULL DEFAULT 'not_started' CHECK (workflow_stage IN ('not_started', 'in_progress', 'pending_approval')),
+  ADD COLUMN IF NOT EXISTS brand_manager_status text NOT NULL DEFAULT 'pending' CHECK (brand_manager_status IN ('pending', 'approved', 'rejected')),
+  ADD COLUMN IF NOT EXISTS brand_owner_status text NOT NULL DEFAULT 'pending' CHECK (brand_owner_status IN ('pending', 'approved', 'rejected')),
+  ADD COLUMN IF NOT EXISTS revision_notes text NOT NULL DEFAULT '';
+
+ALTER TABLE public.ad_campaigns
+  ADD COLUMN IF NOT EXISTS workflow_stage text NOT NULL DEFAULT 'not_started' CHECK (workflow_stage IN ('not_started', 'in_progress', 'pending_approval')),
+  ADD COLUMN IF NOT EXISTS brand_manager_status text NOT NULL DEFAULT 'pending' CHECK (brand_manager_status IN ('pending', 'approved', 'rejected')),
+  ADD COLUMN IF NOT EXISTS brand_owner_status text NOT NULL DEFAULT 'pending' CHECK (brand_owner_status IN ('pending', 'approved', 'rejected')),
+  ADD COLUMN IF NOT EXISTS revision_notes text NOT NULL DEFAULT '';
+
+ALTER TABLE public.newsletters
+  ADD COLUMN IF NOT EXISTS workflow_stage text NOT NULL DEFAULT 'not_started' CHECK (workflow_stage IN ('not_started', 'in_progress', 'pending_approval')),
+  ADD COLUMN IF NOT EXISTS brand_manager_status text NOT NULL DEFAULT 'pending' CHECK (brand_manager_status IN ('pending', 'approved', 'rejected')),
+  ADD COLUMN IF NOT EXISTS brand_owner_status text NOT NULL DEFAULT 'pending' CHECK (brand_owner_status IN ('pending', 'approved', 'rejected')),
+  ADD COLUMN IF NOT EXISTS revision_notes text NOT NULL DEFAULT '';
 
 -- 4. Indexes
 CREATE INDEX IF NOT EXISTS idx_calendar_days_date ON public.calendar_days(date);

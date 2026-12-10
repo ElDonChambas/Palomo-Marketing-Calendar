@@ -107,6 +107,16 @@
               [style.backgroundColor]="day.seasonColor"
             ></span>
 
+            @if (day.approvalIndicator !== 'none') {
+              <span
+                class="absolute right-1 top-1.5 h-2 w-2 rounded-full ring-1 ring-white shadow-2xs"
+                [class.bg-rose-600]="day.approvalIndicator === 'rejected'"
+                [class.bg-amber-500]="day.approvalIndicator === 'pending'"
+                [class.bg-emerald-500]="day.approvalIndicator === 'approved'"
+                [title]="day.approvalIndicatorTitle"
+              ></span>
+            }
+
             <div class="mt-1">
               <span
                 class="block text-[11px] font-bold"
@@ -202,6 +212,15 @@
                     >
                       {{ day.visualCategory }}
                     </span>
+                  }
+                  @if (day.approvalIndicator !== 'none') {
+                    <span
+                      class="inline-flex h-2.5 w-2.5 rounded-full ring-1 ring-white"
+                      [class.bg-rose-600]="day.approvalIndicator === 'rejected'"
+                      [class.bg-amber-500]="day.approvalIndicator === 'pending'"
+                      [class.bg-emerald-500]="day.approvalIndicator === 'approved'"
+                      [title]="day.approvalIndicatorTitle"
+                    ></span>
                   }
                 </div>
 
@@ -316,6 +335,15 @@
                     >
                       {{ day.visualCategory }}
                     </span>
+                  }
+                  @if (day.approvalIndicator !== 'none') {
+                    <span
+                      class="inline-flex h-2.5 w-2.5 rounded-full ring-1 ring-white"
+                      [class.bg-rose-600]="day.approvalIndicator === 'rejected'"
+                      [class.bg-amber-500]="day.approvalIndicator === 'pending'"
+                      [class.bg-emerald-500]="day.approvalIndicator === 'approved'"
+                      [title]="day.approvalIndicatorTitle"
+                    ></span>
                   }
                 </div>
 

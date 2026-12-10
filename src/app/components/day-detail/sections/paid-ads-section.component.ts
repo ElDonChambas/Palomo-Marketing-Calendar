@@ -2,6 +2,8 @@ import {
   CdkDrag,
   CdkDragDrop,
   CdkDragHandle,
+  CdkDragPlaceholder,
+  CdkDragPreview,
   CdkDropList,
   moveItemInArray,
 } from '@angular/cdk/drag-drop';
@@ -21,11 +23,13 @@ import { FormsModule } from '@angular/forms';
 import {
   AdCampaign,
   AdCreativeItem,
+  ApprovalFields,
   CompressedImageResult,
   FunnelStage,
   MediaType,
   PresenceEditor,
 } from '../../../models/calendar.models';
+import { AutoResizeTextareaDirective } from '../../../directives/auto-resize-textarea.directive';
 import { CalendarService } from '../../../services/calendar.service';
 import {
   createLocalPreviewUrl,
@@ -33,7 +37,15 @@ import {
   revokeLocalPreviewUrl,
   UploadedMediaResult,
 } from '../../../services/image-compression.service';
+import {
+  DEFAULT_APPROVAL_FIELDS,
+  deriveApprovalStatus,
+  getDerivedStatusBadgeClass,
+  getDerivedStatusLabel,
+  normalizeApprovalFields,
+} from '../../../utils/approval-helpers';
 import { computeSnapshotFingerprint, isValidCloudFolderLocation } from '../../../utils/date-helpers';
+import { ApprovalStatusBarComponent } from './approval-status-bar.component';
 
 const FUNNEL_STAGES: readonly FunnelStage[] = ['TOF', 'TOM', 'MOF', 'BOF'];
 
@@ -47,7 +59,16 @@ const FUNNEL_STAGE_CLASSES: Record<FunnelStage, string> = {
 @Component({
   selector: 'app-paid-ads-section',
   standalone: true,
-  imports: [FormsModule, CdkDropList, CdkDrag, CdkDragHandle],
+  imports: [
+    FormsModule,
+    CdkDropList,
+    CdkDrag,
+    CdkDragHandle,
+    CdkDragPreview,
+    CdkDragPlaceholder,
+    ApprovalStatusBarComponent,
+    AutoResizeTextareaDirective,
+  ],
   template: `
     <section
       #sectionRoot
@@ -171,6 +192,12 @@ const FUNNEL_STAGE_CLASSES: Record<FunnelStage, string> = {
                     <span class="text-sm font-semibold text-slate-900">
                       {{ campaign.campaign_name.trim() || ('Untitled Campaign #' + (idx + 1)) }}
                     </span>
+                    <span
+                      class="inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold"
+                      [class]="campaignStatusBadgeClass(campaign)"
+                    >
+                      {{ campaignStatusLabel(campaign) }}
+                    </span>
                     <span class="text-xs text-slate-500">
                       ({{ campaign.creatives.length }} {{ campaign.creatives.length === 1 ? 'creative' : 'creatives' }})
                     </span>
@@ -188,6 +215,14 @@ const FUNNEL_STAGE_CLASSES: Record<FunnelStage, string> = {
 
                 @if (isExpanded(campaign.id)) {
                   <div class="space-y-4 p-4">
+                    <!-- Approval & Production Status -->
+                    <app-approval-status-bar
+                      [controlId]="'ad-' + campaign.id"
+                      [value]="campaign"
+                      [disabled]="!effectiveEditable() || isSaving()"
+                      (valueChange)="updateCampaignApproval(campaign.id, $event)"
+                    />
+
                     <div class="grid gap-4 sm:grid-cols-3">
                       <div class="sm:col-span-2">
                         <label
@@ -271,7 +306,10 @@ const FUNNEL_STAGE_CLASSES: Record<FunnelStage, string> = {
                         <textarea
                           [id]="'ad-caption-' + campaign.id"
                           rows="3"
-                          class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#2A3B45] focus:outline-none focus:ring-1 focus:ring-[#2A3B45] disabled:bg-slate-100 disabled:text-slate-500"
+                          appAutoResize
+                          [autoResizeValue]="campaign.main_caption"
+                          [minHeightPx]="84"
+                          class="mt-1 w-full resize-none overflow-hidden rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#2A3B45] focus:outline-none focus:ring-1 focus:ring-[#2A3B45] disabled:bg-slate-100 disabled:text-slate-500"
                           placeholder="Primary ad copy..."
                           [ngModel]="campaign.main_caption"
                           (ngModelChange)="updateCampaignField(campaign.id, 'main_caption', $event)"
@@ -369,9 +407,32 @@ const FUNNEL_STAGE_CLASSES: Record<FunnelStage, string> = {
                           @for (creative of campaign.creatives; track creative.id; let cIdx = $index) {
                             <div
                               cdkDrag
+                              cdkDragLockAxis="y"
                               [cdkDragDisabled]="!effectiveEditable() || isSaving()"
                               class="flex flex-col gap-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3 sm:flex-row sm:items-start"
                             >
+                              <div
+                                *cdkDragPreview
+                                class="flex w-72 items-center gap-3 rounded-lg border-2 border-[#2A3B45] bg-white px-3 py-2 shadow-xl"
+                              >
+                                <img
+                                  [src]="creative.public_url"
+                                  [alt]="creative.file_name"
+                                  class="h-10 w-10 shrink-0 rounded object-cover"
+                                />
+                                <div class="min-w-0">
+                                  <p class="truncate text-xs font-bold text-slate-800">
+                                    Creative #{{ cIdx + 1 }} · {{ creative.headline || creative.file_name }}
+                                  </p>
+                                  <p class="truncate text-[11px] text-slate-500">
+                                    Moving creative...
+                                  </p>
+                                </div>
+                              </div>
+                              <div
+                                *cdkDragPlaceholder
+                                class="min-h-[84px] rounded-lg border-2 border-dashed border-amber-400 bg-amber-50/60"
+                              ></div>
                               <div class="flex items-start gap-2.5">
                                 <button
                                   type="button"
@@ -593,6 +654,14 @@ export class PaidAdsSectionComponent implements OnDestroy {
     return FUNNEL_STAGE_CLASSES[stage] ?? 'bg-slate-100 text-slate-700 border-slate-200';
   }
 
+  campaignStatusLabel(campaign: AdCampaign): string {
+    return getDerivedStatusLabel(deriveApprovalStatus(campaign));
+  }
+
+  campaignStatusBadgeClass(campaign: AdCampaign): string {
+    return getDerivedStatusBadgeClass(deriveApprovalStatus(campaign));
+  }
+
   isUploading(campaignId: string): boolean {
     return this.uploadingCampaignIds()[campaignId] === true;
   }
@@ -620,6 +689,7 @@ export class PaidAdsSectionComponent implements OnDestroy {
       ad_notes: '',
       cloud_folder_url: null,
       creatives: [],
+      ...DEFAULT_APPROVAL_FIELDS,
     };
     this.draftCampaigns.update((list) => [...list, newCampaign]);
     this.expandedIds.update((prev) => ({ ...prev, [newId]: true }));
@@ -654,6 +724,16 @@ export class PaidAdsSectionComponent implements OnDestroy {
     }
     this.draftCampaigns.update((list) =>
       list.map((c) => (c.id === campaignId ? { ...c, [field]: value } : c)),
+    );
+    this.markDirty();
+  }
+
+  updateCampaignApproval(campaignId: string, approval: ApprovalFields): void {
+    if (!this.effectiveEditable() || this.isSaving()) {
+      return;
+    }
+    this.draftCampaigns.update((list) =>
+      list.map((c) => (c.id === campaignId ? { ...c, ...approval } : c)),
     );
     this.markDirty();
   }
@@ -940,6 +1020,7 @@ export class PaidAdsSectionComponent implements OnDestroy {
       ...c,
       sort_order: idx,
       creatives: c.creatives.map((cr) => ({ ...cr })),
+      ...normalizeApprovalFields(c),
     }));
     this.draftCampaigns.set(cloned);
 
@@ -958,26 +1039,33 @@ export class PaidAdsSectionComponent implements OnDestroy {
 
   private buildDraftSnapshot(): string {
     return JSON.stringify(
-      this.draftCampaigns().map((c, idx) => ({
-        id: c.id,
-        day_date: c.day_date,
-        sort_order: idx,
-        campaign_name: c.campaign_name,
-        funnel_stage: c.funnel_stage,
-        main_caption: c.main_caption,
-        ad_notes: c.ad_notes,
-        cloud_folder_url: c.cloud_folder_url ?? '',
-        creatives: c.creatives.map((cr) => ({
-          id: cr.id,
-          storage_path: cr.storage_path,
-          public_url: cr.public_url,
-          media_type: cr.media_type,
-          headline: cr.headline,
-          description: cr.description,
-          file_name: cr.file_name,
-          compression_info: cr.compression_info ?? null,
-        })),
-      })),
+      this.draftCampaigns().map((c, idx) => {
+        const approval = normalizeApprovalFields(c);
+        return {
+          id: c.id,
+          day_date: c.day_date,
+          sort_order: idx,
+          campaign_name: c.campaign_name,
+          funnel_stage: c.funnel_stage,
+          main_caption: c.main_caption,
+          ad_notes: c.ad_notes,
+          cloud_folder_url: c.cloud_folder_url ?? '',
+          workflow_stage: approval.workflow_stage,
+          brand_manager_status: approval.brand_manager_status,
+          brand_owner_status: approval.brand_owner_status,
+          revision_notes: approval.revision_notes,
+          creatives: c.creatives.map((cr) => ({
+            id: cr.id,
+            storage_path: cr.storage_path,
+            public_url: cr.public_url,
+            media_type: cr.media_type,
+            headline: cr.headline,
+            description: cr.description,
+            file_name: cr.file_name,
+            compression_info: cr.compression_info ?? null,
+          })),
+        };
+      }),
     );
   }
 

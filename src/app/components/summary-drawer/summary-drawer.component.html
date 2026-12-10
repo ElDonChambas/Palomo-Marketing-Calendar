@@ -4,11 +4,36 @@
 >
   <!-- Collapsed / Persistent Top Strip -->
   <div class="mx-auto flex flex-wrap items-center justify-between gap-2 bg-[#22313A] px-4 py-2.5 text-white">
-    <div class="flex items-center gap-2.5">
+    <div class="flex flex-wrap items-center gap-2.5">
       <span class="inline-block h-2 w-2 rounded-full bg-[#7EC4C1]"></span>
       <p class="text-xs font-medium tracking-wide text-slate-100">
         {{ summaryText() }}
       </p>
+
+      @if (approvalOverview().needsRevisions > 0) {
+        <span
+          class="rounded-full bg-rose-500/25 px-2 py-0.5 text-[10px] font-bold text-rose-200 border border-rose-400/40"
+          data-testid="summary-revisions-count"
+        >
+          {{ approvalOverview().needsRevisions }} Needs Revisions
+        </span>
+      }
+      @if (approvalOverview().pendingApproval > 0) {
+        <span
+          class="rounded-full bg-amber-500/25 px-2 py-0.5 text-[10px] font-bold text-amber-200 border border-amber-400/40"
+          data-testid="summary-pending-count"
+        >
+          {{ approvalOverview().pendingApproval }} Pending Approval
+        </span>
+      }
+      @if (approvalOverview().fullyApproved > 0) {
+        <span
+          class="rounded-full bg-emerald-500/25 px-2 py-0.5 text-[10px] font-bold text-emerald-200 border border-emerald-400/40"
+          data-testid="summary-approved-count"
+        >
+          {{ approvalOverview().fullyApproved }} Approved
+        </span>
+      }
     </div>
 
     <button
@@ -28,82 +53,117 @@
   <!-- Expanded Slide-Up Drawer -->
   @if (isExpanded()) {
     <div class="flex max-h-[55vh] flex-col bg-slate-50">
-      <!-- 4 Tabs -->
-      <div
-        class="flex flex-wrap items-center gap-1 border-b border-slate-200 bg-white px-4 pt-2"
-        role="tablist"
-        aria-label="Summary Sections"
-      >
-        <button
-          type="button"
-          role="tab"
-          [attr.aria-selected]="activeTab() === 'meta'"
-          class="border-b-2 px-3 py-2 text-xs font-semibold transition-colors"
-          [class.border-[#2A3B45]]="activeTab() === 'meta'"
-          [class.text-[#2A3B45]]="activeTab() === 'meta'"
-          [class.border-transparent]="activeTab() !== 'meta'"
-          [class.text-slate-500]="activeTab() !== 'meta'"
-          (click)="setActiveTab('meta')"
+      <!-- 4 Tabs + Quick Approval Filter Chips -->
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 pt-2">
+        <div
+          class="flex flex-wrap items-center gap-1"
+          role="tablist"
+          aria-label="Summary Sections"
         >
-          Meta Posts ({{ metrics().metaPostCount }})
-        </button>
+          <button
+            type="button"
+            role="tab"
+            [attr.aria-selected]="activeTab() === 'meta'"
+            class="border-b-2 px-3 py-2 text-xs font-semibold transition-colors"
+            [class.border-[#2A3B45]]="activeTab() === 'meta'"
+            [class.text-[#2A3B45]]="activeTab() === 'meta'"
+            [class.border-transparent]="activeTab() !== 'meta'"
+            [class.text-slate-500]="activeTab() !== 'meta'"
+            (click)="setActiveTab('meta')"
+          >
+            Meta Posts ({{ metrics().metaPostCount }})
+          </button>
 
-        <button
-          type="button"
-          role="tab"
-          [attr.aria-selected]="activeTab() === 'ads'"
-          class="border-b-2 px-3 py-2 text-xs font-semibold transition-colors"
-          [class.border-[#2A3B45]]="activeTab() === 'ads'"
-          [class.text-[#2A3B45]]="activeTab() === 'ads'"
-          [class.border-transparent]="activeTab() !== 'ads'"
-          [class.text-slate-500]="activeTab() !== 'ads'"
-          (click)="setActiveTab('ads')"
-        >
-          Paid Ads ({{ metrics().adCampaignCount }})
-        </button>
+          <button
+            type="button"
+            role="tab"
+            [attr.aria-selected]="activeTab() === 'ads'"
+            class="border-b-2 px-3 py-2 text-xs font-semibold transition-colors"
+            [class.border-[#2A3B45]]="activeTab() === 'ads'"
+            [class.text-[#2A3B45]]="activeTab() === 'ads'"
+            [class.border-transparent]="activeTab() !== 'ads'"
+            [class.text-slate-500]="activeTab() !== 'ads'"
+            (click)="setActiveTab('ads')"
+          >
+            Paid Ads ({{ metrics().adCampaignCount }})
+          </button>
 
-        <button
-          type="button"
-          role="tab"
-          [attr.aria-selected]="activeTab() === 'newsletter'"
-          class="border-b-2 px-3 py-2 text-xs font-semibold transition-colors"
-          [class.border-[#2A3B45]]="activeTab() === 'newsletter'"
-          [class.text-[#2A3B45]]="activeTab() === 'newsletter'"
-          [class.border-transparent]="activeTab() !== 'newsletter'"
-          [class.text-slate-500]="activeTab() !== 'newsletter'"
-          (click)="setActiveTab('newsletter')"
-        >
-          Newsletters ({{ metrics().newsletterCount }})
-        </button>
+          <button
+            type="button"
+            role="tab"
+            [attr.aria-selected]="activeTab() === 'newsletter'"
+            class="border-b-2 px-3 py-2 text-xs font-semibold transition-colors"
+            [class.border-[#2A3B45]]="activeTab() === 'newsletter'"
+            [class.text-[#2A3B45]]="activeTab() === 'newsletter'"
+            [class.border-transparent]="activeTab() !== 'newsletter'"
+            [class.text-slate-500]="activeTab() !== 'newsletter'"
+            (click)="setActiveTab('newsletter')"
+          >
+            Newsletters ({{ metrics().newsletterCount }})
+          </button>
 
-        <button
-          type="button"
-          role="tab"
-          [attr.aria-selected]="activeTab() === 'notes'"
-          class="border-b-2 px-3 py-2 text-xs font-semibold transition-colors"
-          [class.border-[#2A3B45]]="activeTab() === 'notes'"
-          [class.text-[#2A3B45]]="activeTab() === 'notes'"
-          [class.border-transparent]="activeTab() !== 'notes'"
-          [class.text-slate-500]="activeTab() !== 'notes'"
-          (click)="setActiveTab('notes')"
-        >
-          Notes Feed ({{ metrics().noteCount }})
-        </button>
+          <button
+            type="button"
+            role="tab"
+            [attr.aria-selected]="activeTab() === 'notes'"
+            class="border-b-2 px-3 py-2 text-xs font-semibold transition-colors"
+            [class.border-[#2A3B45]]="activeTab() === 'notes'"
+            [class.text-[#2A3B45]]="activeTab() === 'notes'"
+            [class.border-transparent]="activeTab() !== 'notes'"
+            [class.text-slate-500]="activeTab() !== 'notes'"
+            (click)="setActiveTab('notes')"
+          >
+            Notes Feed ({{ metrics().noteCount }})
+          </button>
+        </div>
+
+        @if (activeTab() !== 'notes') {
+          <div
+            class="flex flex-wrap items-center gap-1 pb-2"
+            role="group"
+            aria-label="Filter summary items by approval status"
+            data-testid="summary-status-filters"
+          >
+            @for (opt of statusFilterOptions; track opt.value) {
+              <button
+                type="button"
+                class="rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-colors"
+                [class.bg-[#2A3B45]]="statusFilter() === opt.value"
+                [class.text-white]="statusFilter() === opt.value"
+                [class.border-[#2A3B45]]="statusFilter() === opt.value"
+                [class.bg-slate-50]="statusFilter() !== opt.value"
+                [class.text-slate-600]="statusFilter() !== opt.value"
+                [class.border-slate-200]="statusFilter() !== opt.value"
+                [class.hover:bg-slate-100]="statusFilter() !== opt.value"
+                [attr.data-testid]="'summary-filter-' + opt.value"
+                (click)="setStatusFilter(opt.value)"
+              >
+                {{ opt.label }} ({{ activeTabCountForFilter(opt.value) }})
+              </button>
+            }
+          </div>
+        }
       </div>
 
       <!-- Tab Panels -->
       <div class="palomo-scroll flex-1 overflow-y-auto p-4">
         @if (activeTab() === 'meta') {
-          @if (metrics().metaPosts.length === 0) {
+          @if (filteredMetaPosts().length === 0) {
             <p class="py-6 text-center text-xs text-slate-500">
-              No Meta Posts planned for the selected dates.
+              @if (metrics().metaPosts.length === 0) {
+                No Meta Posts planned for the selected dates.
+              } @else {
+                No Meta Posts match the selected approval status filter.
+              }
             </p>
           } @else {
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              @for (post of metrics().metaPosts; track post.id) {
+              @for (post of filteredMetaPosts(); track post.id) {
                 <button
                   type="button"
-                  class="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white text-left shadow-2xs transition-all hover:border-[#2A3B45] hover:shadow-md"
+                  class="flex flex-col overflow-hidden rounded-xl border bg-white text-left shadow-2xs transition-all hover:border-[#2A3B45] hover:shadow-md"
+                  [class.border-rose-300]="isRejected(post)"
+                  [class.border-slate-200]="!isRejected(post)"
                   (click)="onSelectDay(post.day_date)"
                 >
                   <div class="relative h-28 w-full bg-slate-100">
@@ -131,10 +191,46 @@
                       </span>
                     }
                   </div>
-                  <div class="p-2.5">
+                  <div class="flex flex-1 flex-col gap-1.5 p-2.5">
+                    <div class="flex flex-wrap items-center gap-1">
+                      <span
+                        class="inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold"
+                        [class]="statusBadgeClass(post)"
+                        data-testid="summary-card-status"
+                      >
+                        {{ statusLabel(post) }}
+                      </span>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-1 text-[10px] font-semibold">
+                      <span
+                        class="rounded border px-1.5 py-0.5"
+                        [class]="decisionClass(managerDecision(post))"
+                        [title]="'Brand Manager (Fabricio): ' + decisionLabel(managerDecision(post))"
+                      >
+                        Fabricio {{ decisionSymbol(managerDecision(post)) }}
+                      </span>
+                      <span
+                        class="rounded border px-1.5 py-0.5"
+                        [class]="decisionClass(ownerDecision(post))"
+                        [title]="'Brand Owner (REP): ' + decisionLabel(ownerDecision(post))"
+                      >
+                        REP {{ decisionSymbol(ownerDecision(post)) }}
+                      </span>
+                    </div>
+
                     <p class="line-clamp-2 text-xs text-slate-700">
                       {{ post.caption || 'No caption written yet.' }}
                     </p>
+
+                    @if (isRejected(post) && revisionNotes(post)) {
+                      <p
+                        class="mt-auto line-clamp-2 rounded-md border border-rose-200 bg-rose-50 px-2 py-1 text-[10px] font-medium text-rose-800"
+                        data-testid="summary-card-revision-notes"
+                      >
+                        Feedback: {{ revisionNotes(post) }}
+                      </p>
+                    }
                   </div>
                 </button>
               }
@@ -143,36 +239,78 @@
         }
 
         @if (activeTab() === 'ads') {
-          @if (metrics().adCampaigns.length === 0) {
+          @if (filteredAdCampaigns().length === 0) {
             <p class="py-6 text-center text-xs text-slate-500">
-              No Paid Ad Campaigns planned for the selected dates.
+              @if (metrics().adCampaigns.length === 0) {
+                No Paid Ad Campaigns planned for the selected dates.
+              } @else {
+                No Paid Ad Campaigns match the selected approval status filter.
+              }
             </p>
           } @else {
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              @for (ad of metrics().adCampaigns; track ad.id) {
+              @for (ad of filteredAdCampaigns(); track ad.id) {
                 <button
                   type="button"
-                  class="flex flex-col justify-between gap-2.5 rounded-xl border border-slate-200 bg-white p-3 text-left shadow-2xs transition-all hover:border-[#2A3B45] hover:shadow-md"
+                  class="flex flex-col justify-between gap-2.5 rounded-xl border bg-white p-3 text-left shadow-2xs transition-all hover:border-[#2A3B45] hover:shadow-md"
+                  [class.border-rose-300]="isRejected(ad)"
+                  [class.border-slate-200]="!isRejected(ad)"
                   (click)="onSelectDay(ad.day_date)"
                 >
                   <div>
-                    <div class="flex items-center justify-between gap-2">
-                      <span class="rounded bg-[#22313A] px-2 py-0.5 text-[10px] font-bold text-white">
-                        {{ formatShortDate(ad.day_date) }}
-                      </span>
+                    <div class="flex flex-wrap items-center justify-between gap-1.5">
+                      <div class="flex items-center gap-1.5">
+                        <span class="rounded bg-[#22313A] px-2 py-0.5 text-[10px] font-bold text-white">
+                          {{ formatShortDate(ad.day_date) }}
+                        </span>
+                        <span
+                          class="rounded border px-2 py-0.5 text-[10px] font-bold"
+                          [class]="funnelBadgeClass(ad.funnel_stage)"
+                        >
+                          {{ ad.funnel_stage }}
+                        </span>
+                      </div>
                       <span
-                        class="rounded border px-2 py-0.5 text-[10px] font-bold"
-                        [class]="funnelBadgeClass(ad.funnel_stage)"
+                        class="inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold"
+                        [class]="statusBadgeClass(ad)"
+                        data-testid="summary-card-status"
                       >
-                        {{ ad.funnel_stage }}
+                        {{ statusLabel(ad) }}
                       </span>
                     </div>
+
+                    <div class="mt-1.5 flex flex-wrap items-center gap-1 text-[10px] font-semibold">
+                      <span
+                        class="rounded border px-1.5 py-0.5"
+                        [class]="decisionClass(managerDecision(ad))"
+                        [title]="'Brand Manager (Fabricio): ' + decisionLabel(managerDecision(ad))"
+                      >
+                        Fabricio {{ decisionSymbol(managerDecision(ad)) }}
+                      </span>
+                      <span
+                        class="rounded border px-1.5 py-0.5"
+                        [class]="decisionClass(ownerDecision(ad))"
+                        [title]="'Brand Owner (REP): ' + decisionLabel(ownerDecision(ad))"
+                      >
+                        REP {{ decisionSymbol(ownerDecision(ad)) }}
+                      </span>
+                    </div>
+
                     <h4 class="mt-2 text-xs font-bold text-slate-900">
                       {{ ad.campaign_name }}
                     </h4>
                     @if (ad.main_caption) {
                       <p class="mt-1 line-clamp-2 text-[11px] text-slate-600">
                         {{ ad.main_caption }}
+                      </p>
+                    }
+
+                    @if (isRejected(ad) && revisionNotes(ad)) {
+                      <p
+                        class="mt-2 line-clamp-2 rounded-md border border-rose-200 bg-rose-50 px-2 py-1 text-[10px] font-medium text-rose-800"
+                        data-testid="summary-card-revision-notes"
+                      >
+                        Feedback: {{ revisionNotes(ad) }}
                       </p>
                     }
                   </div>
@@ -209,16 +347,22 @@
         }
 
         @if (activeTab() === 'newsletter') {
-          @if (metrics().newsletters.length === 0) {
+          @if (filteredNewsletters().length === 0) {
             <p class="py-6 text-center text-xs text-slate-500">
-              No Newsletters planned for the selected dates.
+              @if (metrics().newsletters.length === 0) {
+                No Newsletters planned for the selected dates.
+              } @else {
+                No Newsletters match the selected approval status filter.
+              }
             </p>
           } @else {
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              @for (nl of metrics().newsletters; track nl.day_date) {
+              @for (nl of filteredNewsletters(); track nl.day_date) {
                 <button
                   type="button"
-                  class="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-3 text-left shadow-2xs transition-all hover:border-[#2A3B45] hover:shadow-md"
+                  class="flex items-start gap-3 rounded-xl border bg-white p-3 text-left shadow-2xs transition-all hover:border-[#2A3B45] hover:shadow-md"
+                  [class.border-rose-300]="isRejected(nl)"
+                  [class.border-slate-200]="!isRejected(nl)"
                   (click)="onSelectDay(nl.day_date)"
                 >
                   @if (nl.preview_image_url) {
@@ -235,15 +379,51 @@
                     </div>
                   }
                   <div class="min-w-0 flex-1">
-                    <span class="rounded bg-emerald-800 px-2 py-0.5 text-[10px] font-bold text-white">
-                      {{ formatShortDate(nl.day_date) }}
-                    </span>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span class="rounded bg-emerald-800 px-2 py-0.5 text-[10px] font-bold text-white">
+                        {{ formatShortDate(nl.day_date) }}
+                      </span>
+                      <span
+                        class="inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold"
+                        [class]="statusBadgeClass(nl)"
+                        data-testid="summary-card-status"
+                      >
+                        {{ statusLabel(nl) }}
+                      </span>
+                    </div>
+
+                    <div class="mt-1 flex flex-wrap items-center gap-1 text-[10px] font-semibold">
+                      <span
+                        class="rounded border px-1.5 py-0.5"
+                        [class]="decisionClass(managerDecision(nl))"
+                        [title]="'Brand Manager (Fabricio): ' + decisionLabel(managerDecision(nl))"
+                      >
+                        Fabricio {{ decisionSymbol(managerDecision(nl)) }}
+                      </span>
+                      <span
+                        class="rounded border px-1.5 py-0.5"
+                        [class]="decisionClass(ownerDecision(nl))"
+                        [title]="'Brand Owner (REP): ' + decisionLabel(ownerDecision(nl))"
+                      >
+                        REP {{ decisionSymbol(ownerDecision(nl)) }}
+                      </span>
+                    </div>
+
                     <h4 class="mt-1.5 truncate text-xs font-bold text-slate-900">
                       {{ nl.subject_line || 'Untitled Newsletter' }}
                     </h4>
                     <p class="mt-0.5 line-clamp-2 text-[11px] text-slate-600">
                       {{ nl.preview_text || nl.full_copy || 'No preview text.' }}
                     </p>
+
+                    @if (isRejected(nl) && revisionNotes(nl)) {
+                      <p
+                        class="mt-1.5 line-clamp-2 rounded-md border border-rose-200 bg-rose-50 px-2 py-1 text-[10px] font-medium text-rose-800"
+                        data-testid="summary-card-revision-notes"
+                      >
+                        Feedback: {{ revisionNotes(nl) }}
+                      </p>
+                    }
                   </div>
                 </button>
               }
